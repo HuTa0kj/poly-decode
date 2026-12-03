@@ -27,6 +27,9 @@ LIMIT:
 
 DEBUG:
    -d, -debug
+
+OUTPUT:
+   -j, -json  write results as JSON to stdout, diagnostics stay on stderr
 ```
 
 常用示例：
@@ -55,6 +58,9 @@ polydecode -i xxx.txt -t auto
 
 # 管道输入，-i 留空时从 stdin 读取
 cat payload.txt | polydecode -t auto
+
+# JSON 输出，诊断信息仍走 stderr，可直接对接 jq
+polydecode -i '%2527' -t auto -j | jq -r '.output'
 ```
 
 解码多重复杂编码的示例：

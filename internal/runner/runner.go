@@ -5,10 +5,8 @@ import (
 	"io"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/projectdiscovery/gologger"
 
@@ -80,6 +78,7 @@ func (r *Runner) run() error {
 	}
 	input := r.input
 	multi := len(decoders) > 1
+	results := make([]jsonDecodeResult, 0, len(decoders))
 	for _, d := range decoders {
 		result := d.Decode(input)
 		if result.Error != nil {
@@ -94,9 +93,35 @@ func (r *Runner) run() error {
 		if multi && !result.Changed {
 			continue
 		}
+		if r.Options.JSON {
+			results = append(results, newJSONDecodeResult(d, result))
+			continue
+		}
 		r.printResult(d, result, multi)
 	}
+	if r.Options.JSON {
+		return writeJSON(results)
+	}
 	return nil
+}
+
+// newJSONDecodeResult maps one decoder result to its JSON form.
+func newJSONDecodeResult(d decoder.Decoder, result decoder.Result) jsonDecodeResult {
+	out := jsonDecodeResult{
+		Decoder: d.Name(),
+		Output:  printable(result.Output),
+		Changed: result.Changed,
+	}
+	if variant, ok := result.Metadata["variant"].(string); ok {
+		out.Variant = variant
+	}
+	if binary, ok := result.Metadata["binary"].(bool); ok {
+		out.Binary = binary
+	}
+	if notes, ok := result.Metadata["notes"].([]string); ok {
+		out.Notes = notes
+	}
+	return out
 }
 
 // runDetection prints the candidate encodings reported by the
@@ -111,18 +136,29 @@ func (r *Runner) runDetection() error {
 	}
 	if len(candidates) == 0 {
 		gologger.Info().Msg("no candidate encodings")
+		if r.Options.JSON {
+			return writeJSON([]jsonDetectResult{})
+		}
 		return nil
 	}
 	sort.Slice(candidates, func(i, j int) bool {
 		return candidates[i].Confidence > candidates[j].Confidence
 	})
+	if r.Options.JSON {
+		results := make([]jsonDetectResult, 0, len(candidates))
+		for _, d := range candidates {
+			results = append(results, jsonDetectResult{
+				Encoding:   d.Encoding,
+				Confidence: d.Confidence,
+				Evidence:   d.Evidence,
+				Output:     printable(d.Output),
+			})
+		}
+		return writeJSON(results)
+	}
 	for _, d := range candidates {
 		fmt.Printf("%-14s confidence=%.2f evidence=%v\n", d.Encoding, d.Confidence, d.Evidence)
-		out := d.Output
-		if !utf8.Valid(out) {
-			out = []byte(strconv.Quote(string(out)))
-		}
-		fmt.Printf("  decoded: %s\n", out)
+		fmt.Printf("  decoded: %s\n", printable(d.Output))
 	}
 	return nil
 }
@@ -135,6 +171,25 @@ func (r *Runner) runAuto() error {
 	res, err := engine.New(cfg).Run(r.input)
 	if err != nil {
 		return err
+	}
+	if r.Options.JSON {
+		path := make([]jsonAutoLayer, 0, len(res.Path()))
+		for _, n := range res.Path() {
+			layer := jsonAutoLayer{
+				Depth:      n.Depth,
+				InputBytes: len(n.Input),
+				Decoder:    n.Decoder,
+				Confidence: n.Confidence,
+			}
+			for _, c := range n.Candidates {
+				layer.Candidates = append(layer.Candidates, jsonCandidateBrief{
+					Encoding:   c.Encoding,
+					Confidence: c.Confidence,
+				})
+			}
+			path = append(path, layer)
+		}
+		return writeJSON(jsonAutoResult{Path: path, Output: printable(res.Output()), Stopped: res.Stopped})
 	}
 	for _, n := range res.Path() {
 		if n.Decoder == "" {
@@ -152,11 +207,7 @@ func (r *Runner) runAuto() error {
 				tr.Node, tr.Depth, tr.Kind, tr.Decoder, tr.Confidence, tr.Detail)
 		}
 	}
-	out := res.Output()
-	if !utf8.Valid(out) {
-		out = []byte(strconv.Quote(string(out)))
-	}
-	fmt.Println(string(out))
+	fmt.Println(printable(res.Output()))
 	return nil
 }
 
@@ -171,6 +222,24 @@ func (r *Runner) runGraph() error {
 		return err
 	}
 	groups := res.OutputGroups()
+	if r.Options.JSON {
+		chains := make([]jsonGraphChain, 0, len(groups))
+		for _, group := range groups {
+			node := group[0]
+			chain := res.Graph.PathTo(node)
+			names := make([]string, 0, len(chain))
+			for _, e := range chain {
+				names = append(names, e.Decoder)
+			}
+			chains = append(chains, jsonGraphChain{Chain: names, Output: printable(node.Output)})
+		}
+		return writeJSON(jsonGraphResult{
+			Chains:  chains,
+			Nodes:   res.Nodes,
+			Edges:   len(res.Graph.Edges),
+			Stopped: res.Stopped,
+		})
+	}
 	for i, group := range groups {
 		node := group[0]
 		chain := res.Graph.PathTo(node)
@@ -186,10 +255,7 @@ func (r *Runner) runGraph() error {
 		if len(names) == 1 {
 			unit = "layer"
 		}
-		out := node.Output
-		if !utf8.Valid(out) {
-			out = []byte(strconv.Quote(string(out)))
-		}
+		out := printable(node.Output)
 		fmt.Printf("%d. [%d %s] %s\n   %s\n", i+1, len(names), unit, joined, out)
 	}
 	gologger.Info().Msgf("graph: %d nodes, %d edges, %d distinct outputs", res.Nodes, len(res.Graph.Edges), len(groups))
@@ -250,13 +316,10 @@ func (r *Runner) printResult(d decoder.Decoder, result decoder.Result, labeled b
 		gologger.Debug().Msgf("%s: changed=%v variant=%v binary=%v",
 			d.Name(), result.Changed, result.Metadata["variant"], result.Metadata["binary"])
 	}
-	out := result.Output
-	if !utf8.Valid(out) {
-		out = []byte(strconv.Quote(string(out)))
-	}
+	out := printable(result.Output)
 	if labeled {
 		fmt.Printf("%s: %s\n", d.Name(), out)
 		return
 	}
-	fmt.Println(string(out))
+	fmt.Println(out)
 }

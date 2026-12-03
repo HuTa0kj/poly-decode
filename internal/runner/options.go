@@ -15,6 +15,7 @@ type Options struct {
 	Decoder string
 	Limit   int
 	Debug   bool
+	JSON    bool
 }
 
 func ParseOptions() (*Options, error) {
@@ -36,6 +37,10 @@ func ParseOptions() (*Options, error) {
 
 	flagSet.CreateGroup("debug", "Debug",
 		flagSet.BoolVarP(&options.Debug, "debug", "d", false, ""),
+	)
+
+	flagSet.CreateGroup("output", "Output",
+		flagSet.BoolVarP(&options.JSON, "json", "j", false, "write results as JSON to stdout, diagnostics stay on stderr"),
 	)
 
 	if err := flagSet.Parse(); err != nil {

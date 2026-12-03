@@ -27,6 +27,9 @@ LIMIT:
 
 DEBUG:
    -d, -debug
+
+OUTPUT:
+   -j, -json  write results as JSON to stdout, diagnostics stay on stderr
 ```
 
 Common examples:
@@ -55,6 +58,9 @@ polydecode -i xxx.txt -t auto
 
 # Pipe input: with -i left empty the payload is read from stdin
 cat payload.txt | polydecode -t auto
+
+# JSON output for jq and automation, diagnostics stay on stderr
+polydecode -i '%2527' -t auto -j | jq -r '.output'
 ```
 
 Example of decoding multiple layers of complex encodings:

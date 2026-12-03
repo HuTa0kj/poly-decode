@@ -2,6 +2,7 @@ package runner_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -237,5 +238,151 @@ func TestRunBinaryOutput(t *testing.T) {
 	})
 	if out != "\"\\xff\"\n" {
 		t.Errorf("output = %q, want escaped binary %q", out, "\"\\xff\"\n")
+	}
+}
+
+// captureJSON runs fn while capturing stdout and decodes it as JSON.
+func captureJSON(t *testing.T, fn func() error) json.RawMessage {
+	t.Helper()
+	raw := json.RawMessage(captureStdout(t, func() {
+		if err := fn(); err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	}))
+	if len(raw) == 0 {
+		t.Fatal("expected JSON on stdout, got nothing")
+	}
+	return raw
+}
+
+func TestRunJSONSingleDecoder(t *testing.T) {
+	r := newRunner(t, "SGVsbG8=", "base64")
+	r.Options.JSON = true
+	var results []map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &results); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("got %d results, want 1", len(results))
+	}
+	if results[0]["decoder"] != "base64" || results[0]["output"] != "Hello" || results[0]["changed"] != true {
+		t.Errorf("result = %v, want base64/Hello/changed", results[0])
+	}
+}
+
+func TestRunJSONMultiUnchangedSkipped(t *testing.T) {
+	// Multi mode reports only decoders that changed something.
+	r := newRunner(t, "%2B", "all")
+	r.Options.JSON = true
+	var results []map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &results); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	if len(results) == 0 {
+		t.Fatal("expected at least one changed result")
+	}
+	for _, res := range results {
+		if res["changed"] != true {
+			t.Errorf("unchanged result leaked: %v", res)
+		}
+	}
+}
+
+func TestRunJSONDetect(t *testing.T) {
+	r := newRunner(t, "%2527", "detect")
+	r.Options.JSON = true
+	var results []map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &results); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	if len(results) < 2 {
+		t.Fatalf("got %d candidates, want at least 2", len(results))
+	}
+	if results[0]["encoding"] != "url-query" {
+		t.Errorf("first candidate = %v, want url-query on top", results[0])
+	}
+	for _, res := range results {
+		if _, ok := res["evidence"].([]any); !ok {
+			t.Errorf("candidate %v has no evidence array", res["encoding"])
+		}
+	}
+}
+
+func TestRunJSONDetectNoCandidates(t *testing.T) {
+	r := newRunner(t, "plain text", "detect")
+	r.Options.JSON = true
+	var results []map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &results); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	if len(results) != 0 {
+		t.Errorf("got %d candidates, want an empty array", len(results))
+	}
+}
+
+func TestRunJSONAuto(t *testing.T) {
+	r := newRunner(t, "%2527", "auto")
+	r.Options.JSON = true
+	var res map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &res); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	if res["output"] != "'" {
+		t.Errorf("output = %v, want %q", res["output"], "'")
+	}
+	path, ok := res["path"].([]any)
+	if !ok || len(path) < 2 {
+		t.Fatalf("path = %v, want at least root and one layer", res["path"])
+	}
+	root := path[0].(map[string]any)
+	if root["decoder"] != nil {
+		t.Errorf("root decoder = %v, want absent", root["decoder"])
+	}
+	if _, ok := root["candidates"].([]any); !ok {
+		t.Errorf("root candidates missing: %v", root)
+	}
+	last := path[len(path)-1].(map[string]any)
+	if last["decoder"] == "" {
+		t.Errorf("final layer has no decoder: %v", last)
+	}
+}
+
+func TestRunJSONGraph(t *testing.T) {
+	r := newRunner(t, "%2527", "graph")
+	r.Options.JSON = true
+	var res map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &res); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	chains, ok := res["chains"].([]any)
+	if !ok || len(chains) == 0 {
+		t.Fatalf("chains missing: %v", res)
+	}
+	first := chains[0].(map[string]any)
+	chain, ok := first["chain"].([]any)
+	if !ok || len(chain) != 2 {
+		t.Errorf("chain = %v, want two url-query steps", first["chain"])
+	}
+	if first["output"] != "'" {
+		t.Errorf("output = %v, want %q", first["output"], "'")
+	}
+	if _, ok := res["nodes"].(float64); !ok {
+		t.Errorf("nodes missing: %v", res)
+	}
+}
+
+func TestRunJSONBinaryOutput(t *testing.T) {
+	// Non-UTF-8 output is escaped like in text mode and stays a string.
+	r := newRunner(t, "\\xff", "hex-escape")
+	r.Options.JSON = true
+	var results []map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &results); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	if results[0]["output"] != "\"\\xff\"" {
+		t.Errorf("output = %v, want escaped binary", results[0]["output"])
+	}
+	if results[0]["binary"] != true {
+		t.Errorf("binary flag missing: %v", results[0])
 	}
 }
