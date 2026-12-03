@@ -1,6 +1,6 @@
 module github.com/HuTa0kj/poly-decode
 
-go 1.25.11
+go 1.25.0
 
 require (
 	github.com/projectdiscovery/goflags v0.1.74
