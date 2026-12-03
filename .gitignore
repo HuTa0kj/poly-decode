@@ -29,3 +29,11 @@ go.work.sum
 .idea/
 build.sh
 /polydecode
+# eval corpus generator scripts (throwaway tooling, corpus is committed)
+/scripts/
+
+# eval data (corpus/goldens/inputs): rebuild with scripts/gen_eval_corpus.py
+# then "go test ./eval -update" for the golden snapshots
+/eval/testdata/
+
+.zcode/
