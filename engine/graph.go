@@ -275,8 +275,10 @@ func (st *graphState) expand(node *GraphNode) {
 	edgesBefore := len(st.res.Graph.Edges)
 	loopSeen := false
 	for _, cand := range candidates {
-		dec, ok := st.eng.Decoders.Get(cand.Encoding)
-		if !ok {
+		// The decoder registry is only consulted to keep the "no
+		// paired decoder" diagnosis; the decode itself comes from the
+		// detection below.
+		if _, ok := st.eng.Decoders.Get(cand.Encoding); !ok {
 			st.trace(node, "dead", cand.Encoding, cand.Confidence, "no paired decoder")
 			continue
 		}
@@ -286,13 +288,13 @@ func (st *graphState) expand(node *GraphNode) {
 			continue
 		}
 		st.executed[combo] = true
-		r := dec.Decode(node.Output)
-		st.totalOutput += len(r.Output)
-		if r.Error != nil || !r.Changed {
-			st.trace(node, "dead", cand.Encoding, cand.Confidence, describeFailure(r))
-			continue
-		}
-		key := inputKey(r.Output)
+		// The detector already ran the paired decoder to produce this
+		// candidate, and a matched detection implies a decode that
+		// succeeded and changed the input, so the recorded output is
+		// reused instead of decoded again.
+		out := cand.Output
+		st.totalOutput += len(out)
+		key := inputKey(out)
 		if existing, ok := st.byContent[key]; ok {
 			if st.reaches(existing.ID, node.ID) {
 				// The output repeats the content of an ancestor:
@@ -320,7 +322,7 @@ func (st *graphState) expand(node *GraphNode) {
 			InputHash:  node.OutputHash,
 			OutputHash: key,
 			Input:      node.Output,
-			Output:     r.Output,
+			Output:     out,
 		}
 		st.res.Graph.Nodes = append(st.res.Graph.Nodes, child)
 		st.res.Nodes++

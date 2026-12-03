@@ -230,8 +230,10 @@ func (st *runState) expand(node *Node) {
 	}
 
 	for _, cand := range candidates {
-		dec, ok := st.eng.Decoders.Get(cand.Encoding)
-		if !ok {
+		// The decoder registry is only consulted to keep the "no
+		// paired decoder" diagnosis; the decode itself comes from the
+		// detection below.
+		if _, ok := st.eng.Decoders.Get(cand.Encoding); !ok {
 			st.trace(node, "dead", cand.Encoding, cand.Confidence, "no paired decoder")
 			continue
 		}
@@ -240,13 +242,13 @@ func (st *runState) expand(node *Node) {
 			continue
 		}
 		st.executed[comboKey(node.Input, cand.Encoding)] = true
-		r := dec.Decode(node.Input)
-		st.totalOutput += len(r.Output)
-		if r.Error != nil || !r.Changed {
-			st.trace(node, "dead", cand.Encoding, cand.Confidence, describeFailure(r))
-			continue
-		}
-		key := inputKey(r.Output)
+		// The detector already ran the paired decoder to produce this
+		// candidate, and a matched detection implies a decode that
+		// succeeded and changed the input, so the recorded output is
+		// reused instead of decoded again.
+		out := cand.Output
+		st.totalOutput += len(out)
+		key := inputKey(out)
 		if existing, ok := st.byInput[key]; ok {
 			// The output repeats an input that was already seen: a
 			// loop. The existing node stays shared and this path ends
@@ -258,8 +260,8 @@ func (st *runState) expand(node *Node) {
 		}
 		child := &Node{
 			ID:         st.res.Nodes + 1,
-			Input:      r.Output,
-			Output:     r.Output,
+			Input:      out,
+			Output:     out,
 			Decoder:    cand.Encoding,
 			Confidence: cand.Confidence,
 			Depth:      node.Depth + 1,
@@ -311,13 +313,6 @@ func describeCandidates(cands []detector.Detection) string {
 		s += fmt.Sprintf(" %s@%.2f", c.Encoding, c.Confidence)
 	}
 	return s
-}
-
-func describeFailure(r decoder.Result) string {
-	if r.Error != nil {
-		return "decode error: " + r.Error.Error()
-	}
-	return "decode changed nothing"
 }
 
 // inputKey hashes input bytes into a compact identity key.

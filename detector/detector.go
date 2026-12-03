@@ -29,7 +29,11 @@ type Detection struct {
 	// properties of the decode run and of the decoded result.
 	Evidence []string
 	// Output holds the decoded bytes produced by the paired decoder
-	// for this candidate. It is nil when Matched is false.
+	// for this candidate. It is nil when Matched is false. A matched
+	// detection always carries this output: the detector has already
+	// run the paired decoder and confirmed that it succeeded and
+	// changed the input, so consumers may reuse Output instead of
+	// decoding again.
 	Output []byte
 }
 
@@ -49,7 +53,9 @@ func notMatched(encoding string) Detection {
 }
 
 // matched returns a positive detection with the confidence clamped
-// to [0, 1] and the paired decoder's output attached.
+// to [0, 1] and the paired decoder's output attached. Callers must
+// only pass output from a decode that succeeded and changed the
+// input.
 func matched(encoding string, confidence float64, evidence []string, output []byte) Detection {
 	if confidence < 0 {
 		confidence = 0

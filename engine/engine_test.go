@@ -104,13 +104,22 @@ func runEngine(t *testing.T, input string) *engine.Result {
 	return res
 }
 
-// stubDetector matches everything with a fixed confidence.
-type stubDetector struct{ name string }
+// stubDetector matches everything with a fixed confidence and
+// decodes through fn, so a matched detection carries its decode
+// output like the built-in detectors do.
+type stubDetector struct {
+	name string
+	fn   func([]byte) []byte
+}
 
 func (d *stubDetector) Name() string { return d.name }
 
 func (d *stubDetector) Detect(input []byte) detector.Detection {
-	return detector.Detection{Encoding: d.name, Matched: true, Confidence: 0.9}
+	r := (&stubDecoder{name: d.name, fn: d.fn}).Decode(input)
+	if r.Error != nil || !r.Changed {
+		return detector.Detection{Encoding: d.name}
+	}
+	return detector.Detection{Encoding: d.name, Matched: true, Confidence: 0.9, Output: r.Output}
 }
 
 // stubDecoder always applies fn.
@@ -147,7 +156,7 @@ func stubEngine(t *testing.T, cfg engine.Config, fn func([]byte) []byte) *engine
 	decReg := decoder.NewRegistry()
 	decReg.MustRegister(&stubDecoder{name: "stub", fn: fn})
 	detReg := detector.NewRegistry()
-	detReg.MustRegister(&stubDetector{name: "stub"})
+	detReg.MustRegister(&stubDetector{name: "stub", fn: fn})
 	return engine.NewWithRegistries(cfg, decReg, detReg)
 }
 
@@ -244,5 +253,46 @@ func TestTraceToggle(t *testing.T) {
 	}
 	if len(res.Trace) != 0 {
 		t.Errorf("trace entries = %d, want none when disabled", len(res.Trace))
+	}
+}
+
+// explodeDecoder panics when used. Paired with the real detectors it
+// verifies that the engine reuses the detection output instead of
+// decoding matched candidates a second time.
+type explodeDecoder struct{ name string }
+
+func (d *explodeDecoder) Name() string { return d.name }
+
+func (d *explodeDecoder) Decode([]byte) decoder.Result {
+	panic("engine decoded a candidate again instead of reusing the detection output")
+}
+
+// TestEngineReusesDetectionOutput runs the real detectors against a
+// doubly percent-encoded input with unusable decoders registered.
+// The detections carry valid outputs, so the chain must decode to
+// the end without a single registry decoder invocation.
+func TestEngineReusesDetectionOutput(t *testing.T) {
+	decReg := decoder.NewRegistry()
+	for _, name := range []string{"url-query", "url-path"} {
+		decReg.MustRegister(&explodeDecoder{name: name})
+	}
+	detReg := detector.Default()
+	cfg := engine.DefaultConfig()
+	eng := engine.NewWithRegistries(cfg, decReg, detReg)
+	res, err := eng.Run([]byte("%2527"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(res.Output()) != "'" {
+		t.Errorf("output = %q, want %q", res.Output(), "'")
+	}
+
+	gEng := engine.NewGraphWithRegistries(cfg, decReg, detReg)
+	gRes, err := gEng.Run([]byte("%2527"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gRes.Terminals) != 1 || string(gRes.Terminals[0].Output) != "'" {
+		t.Errorf("graph terminals = %v, want one decoding to %q", gRes.Terminals, "'")
 	}
 }

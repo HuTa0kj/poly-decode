@@ -187,7 +187,7 @@ func stubRegistries(fn func([]byte) []byte, names ...string) (*decoder.Registry,
 	detReg := detector.NewRegistry()
 	for _, name := range names {
 		decReg.MustRegister(&stubDecoder{name: name, fn: fn})
-		detReg.MustRegister(&stubDetector{name: name})
+		detReg.MustRegister(&stubDetector{name: name, fn: fn})
 	}
 	return decReg, detReg
 }
@@ -198,9 +198,9 @@ func stubTwoBranchRegistries() (*decoder.Registry, *detector.Registry) {
 	decReg := decoder.NewRegistry()
 	detReg := detector.NewRegistry()
 	decReg.MustRegister(&stubDecoder{name: "dup", fn: doubleFn})
-	detReg.MustRegister(&stubDetector{name: "dup"})
+	detReg.MustRegister(&stubDetector{name: "dup", fn: doubleFn})
 	decReg.MustRegister(&stubDecoder{name: "ext", fn: appendFn})
-	detReg.MustRegister(&stubDetector{name: "ext"})
+	detReg.MustRegister(&stubDetector{name: "ext", fn: appendFn})
 	return decReg, detReg
 }
 
