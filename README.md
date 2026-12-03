@@ -1,2 +1,191 @@
-# poly-decode
-Automatic identification and restoration of various encodings.
+# PolyDecode
+
+English | [简体中文](README.zh-CN.md)
+
+PolyDecode is a tool for identifying and reversing encodings, designed for security analysis to recover content that has undergone multiple layers of encoding. It automatically detects the encoding type of the input and performs decoding layer by layer. When multiple potential decoding paths exist, the "Decode Graph" engine explores these paths, providing the complete recovery chain for each one.
+
+## Features
+
+- 11 decoders covering 8 encoding families: URL, Unicode escapes, HTML entities, XML entities, HEX, octal, Base64, and UTF-7
+- 11 paired detectors that score candidates along three dimensions: syntax match, decode validity, and result evidence
+- A single-path decoding engine and a multi-path Decode Graph engine with depth, node, input, and output budgets, plus deduplication and loop protection
+- Five command-line modes, with results and diagnostics split between stdout and stderr
+
+## Quick Start
+
+Command-line flags:
+
+```
+INPUT:
+   -i, -input string  input text, or a file path to read it from
+
+DECODER:
+   -t, -decoder string  decoders to apply, comma separated, 'all', 'detect', 'auto' or 'graph'
+
+LIMIT:
+   -l, -limit int  max decode depth for auto mode (default 12)
+
+DEBUG:
+   -d, -debug
+```
+
+Common examples:
+
+```bash
+# Use a single decoder
+polydecode -i 'SGVsbG8=' -t base64
+
+# Multiple decoders, comma-separated
+polydecode -i 'a+b%20c' -t url-query,url-path
+
+# Try all decoders
+polydecode -i '%2B' -t all
+
+# Detect mode: candidate encodings, confidence, evidence, and decoded content
+polydecode -i '%2527' -t detect
+
+# Auto decoding: the decoding chain goes to stderr, the final content to stdout
+polydecode -i '%2527' -t auto
+
+# Graph decoding: prints each deduplicated terminal result with its chain and content
+polydecode -i 'a+b%20c' -t graph
+
+# Long encoded text can be imported from a file
+polydecode -i xxx.txt -t auto
+```
+
+Example of decoding multiple layers of complex encodings:
+
+```bash
+polydecode -t graph -i ./examples/payload.txt
+
+    ____        __      ____                      __
+   / __ \____  / /_  __/ __ \___  _________  ____/ /__
+  / /_/ / __ \/ / / / / / / / _ \/ ___/ __ \/ __  / _ \
+ / ____/ /_/ / / /_/ / /_/ /  __/ /__/ /_/ / /_/ /  __/
+/_/    \____/_/\__, /_____/\___/\___/\____/\__,_/\___/
+              /____/                                       
+
+1. [6 layers] hex → hex → hex → hex → base64 → unicode
+   Congratulations on deciphering this text.
+[INF] [2026-12-03 11:28:03] graph: 7 nodes, 6 edges, 1 distinct outputs
+[INF] [2026-12-03 11:28:03] decode took 0.0001s
+[INF] [2026-12-03 11:28:03] Task Completed
+```
+
+## Supported Encodings
+
+| Encoding | Decoders | Form and notes |
+| --- | --- | --- |
+| URL percent-encoding | url-query, url-path | query mode decodes + as a space, path mode keeps + as-is |
+| Unicode escapes | unicode | JSON and JavaScript style \uXXXX, including surrogate pair joining |
+| HTML entities | html | named entities and numeric references, per HTML5 rules |
+| XML entities | xml | the five predefined entities and numeric references, with strict semicolon and lowercase x validation |
+| HEX | hex, hex-escape | contiguous hex byte strings (optional 0x prefix and separators) and \xNN escapes |
+| Octal | octal, octal-escape | contiguous octal digit strings (grouped by C lexing rules) and \NNN escapes |
+| Base64 | base64 | standard and URL-safe alphabets, with and without padding; all four variants auto-recognized |
+| UTF-7 | utf7 | RFC 2152, including implicit termination and modified base64 rules |
+
+Supported decoding modes:
+
+| Value | Behavior |
+| --- | --- |
+| decoder name | decode one layer with the given decoder, several may be comma-separated |
+| all | try every decoder |
+| detect | print candidate encodings, confidence, evidence, and decoded content |
+| auto | single-path automatic layer-by-layer decoding |
+| graph | multi-path decoding that shares nodes by content and merges results |
+
+## How It Works
+
+The layered structure:
+
+```mermaid
+flowchart LR
+    CLI[cmd/polydecode] --> Runner[internal/runner]
+    Runner --> Engine[engine]
+    Runner --> Manual["decoder names / all / detect"]
+    Engine --> Detector[11 detectors]
+    Engine --> Decoder[11 decoders]
+    Manual --> Decoder
+    Manual --> Detector
+    Detector -. one-to-one pairing .-> Decoder
+```
+
+The per-layer processing loop of auto mode:
+
+```mermaid
+flowchart TD
+    A["Current layer input"] --> B["Run all detectors"]
+    B --> C["Sort candidates by confidence, descending"]
+    C --> D{"Untried candidates left?"}
+    D -->|Yes| E["Run the paired decoder"]
+    E --> F{"No error and output changed?"}
+    F -->|Yes| G["Output becomes the next layer's input"]
+    G --> H{"Depth or budget limit reached?"}
+    H -->|No| A
+    H -->|Yes| Z["Stop and record the reason"]
+    F -->|No| D
+    D -->|No| Z2["Path terminates as dead-end"]
+```
+
+Multi-path exploration in graph mode: every candidate decoder is tried at each node, and the whole exploration is recorded as a directed acyclic graph. Below is a real payload — %2527 double-URL-encoded, then wrapped in two layers of Base64. Candidate decoders compete at every layer, and paths that produce the same content converge into a shared node:
+
+```mermaid
+flowchart TD
+    N1["SlRJMU1qYz0=<br/>Layer 0 · input"] -->|"base64 · 0.85"| N2["JTI1Mjc=<br/>Layer 1"]
+    N2 -->|"base64 · 0.85"| N3["%2527<br/>Layer 2"]
+    N3 -->|"url-query · 0.80"| N4["%27<br/>Layer 3 · shared"]
+    N3 -->|"url-path · 0.80"| N4
+    N4 -->|"url-query · 0.95"| N5["'<br/>Layer 4 · terminal"]
+    N4 -->|"url-path · 0.95"| N5
+```
+
+## Use as a Library
+
+Install:
+
+```bash
+go get github.com/HuTa0kj/poly-decode
+```
+
+The auto and graph CLI modes are provided by the engine package: engine.New is the single-path decoding engine and engine.NewGraph is the multi-path Decode Graph engine — the command line is just a wrapper around them. You can therefore use it as a library outright.
+
+```go
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/HuTa0kj/poly-decode/decoder"
+	"github.com/HuTa0kj/poly-decode/detector"
+	"github.com/HuTa0kj/poly-decode/engine"
+)
+
+func main() {
+	// Single decoder
+	res := (&decoder.Base64Decoder{}).Decode([]byte("SGVsbG8="))
+	fmt.Println(string(res.Output), res.Changed)
+
+	// Detect candidate encodings
+	det := (&detector.Base64Detector{}).Detect([]byte("SGVsbG8="))
+	fmt.Println(det.Encoding, det.Matched, det.Confidence)
+
+	// Automatic layer-by-layer decoding, same as -t auto
+	out, _ := engine.New(engine.DefaultConfig()).Run([]byte("%2527"))
+	fmt.Println(out.Decoders(), string(out.Output()))
+
+	// Multi-path decoding, same as -t graph; chains grouped by deduplicated terminal content
+	g, _ := engine.NewGraph(engine.DefaultConfig()).Run([]byte("a+b%20c"))
+	for i, group := range g.OutputGroups() {
+		node := group[0]
+		var chain []string
+		for _, e := range g.Graph.PathTo(node) {
+			chain = append(chain, e.Decoder)
+		}
+		fmt.Printf("%d. %s\n   %s\n", i+1, strings.Join(chain, " → "), node.Output)
+	}
+}
+```
+
