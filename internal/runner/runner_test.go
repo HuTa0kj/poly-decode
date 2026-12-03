@@ -2,6 +2,7 @@ package runner_test
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -368,6 +369,37 @@ func TestRunJSONGraph(t *testing.T) {
 	}
 	if _, ok := res["nodes"].(float64); !ok {
 		t.Errorf("nodes missing: %v", res)
+	}
+}
+
+func TestRunDetectTextTruncates(t *testing.T) {
+	// Terminal output caps decoded content; JSON keeps everything.
+	long := strings.ToUpper(hex.EncodeToString([]byte(strings.Repeat("A", 2000))))
+	r := newRunner(t, long, "detect")
+	out := captureStdout(t, func() {
+		if err := r.Run(); err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	if !strings.Contains(out, "truncated, showing 1024 of 2000 bytes") {
+		t.Errorf("output not truncated: %d bytes stdout", len(out))
+	}
+	if len(out) > 4096 {
+		t.Errorf("stdout = %d bytes, want a few KB at most", len(out))
+	}
+
+	rj := &runner.Options{Input: long, Decoder: "detect", JSON: true}
+	full, err := runner.New(rj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jsonOut := captureStdout(t, func() {
+		if err := full.Run(); err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	if !strings.Contains(jsonOut, strings.Repeat("A", 2000)) {
+		t.Errorf("JSON output lost content: %d bytes", len(jsonOut))
 	}
 }
 

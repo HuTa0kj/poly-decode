@@ -158,7 +158,7 @@ func (r *Runner) runDetection() error {
 	}
 	for _, d := range candidates {
 		fmt.Printf("%-14s confidence=%.2f evidence=%v\n", d.Encoding, d.Confidence, d.Evidence)
-		fmt.Printf("  decoded: %s\n", printable(d.Output))
+		fmt.Printf("  decoded: %s\n", display(d.Output))
 	}
 	return nil
 }
@@ -207,7 +207,7 @@ func (r *Runner) runAuto() error {
 				tr.Node, tr.Depth, tr.Kind, tr.Decoder, tr.Confidence, tr.Detail)
 		}
 	}
-	fmt.Println(printable(res.Output()))
+	fmt.Println(display(res.Output()))
 	return nil
 }
 
@@ -255,7 +255,7 @@ func (r *Runner) runGraph() error {
 		if len(names) == 1 {
 			unit = "layer"
 		}
-		out := printable(node.Output)
+		out := display(node.Output)
 		fmt.Printf("%d. [%d %s] %s\n   %s\n", i+1, len(names), unit, joined, out)
 	}
 	gologger.Info().Msgf("graph: %d nodes, %d edges, %d distinct outputs", res.Nodes, len(res.Graph.Edges), len(groups))
@@ -316,7 +316,7 @@ func (r *Runner) printResult(d decoder.Decoder, result decoder.Result, labeled b
 		gologger.Debug().Msgf("%s: changed=%v variant=%v binary=%v",
 			d.Name(), result.Changed, result.Metadata["variant"], result.Metadata["binary"])
 	}
-	out := printable(result.Output)
+	out := display(result.Output)
 	if labeled {
 		fmt.Printf("%s: %s\n", d.Name(), out)
 		return

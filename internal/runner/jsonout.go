@@ -2,6 +2,7 @@ package runner
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"strconv"
 	"unicode/utf8"
@@ -89,4 +90,24 @@ func printable(out []byte) string {
 		return strconv.Quote(string(out))
 	}
 	return string(out)
+}
+
+// maxDisplay caps how much decoded content the terminal shows. JSON
+// output is never truncated; it is the way to get the full content.
+const maxDisplay = 1024
+
+// display shortens decoded output for the terminal: at most
+// maxDisplay bytes, cut on a rune boundary, plus a marker with the
+// full size. The full content stays available through --json.
+func display(out []byte) string {
+	if len(out) <= maxDisplay {
+		return printable(out)
+	}
+	head := out[:maxDisplay]
+	// The cut can land inside a multi-byte rune; drop the partial tail.
+	for i := 0; len(head) > 0 && !utf8.ValidString(string(head)) && i < utf8.UTFMax; i++ {
+		head = head[:len(head)-1]
+	}
+	return fmt.Sprintf("%s… [truncated, showing %d of %d bytes, full content via --json]",
+		printable(head), len(head), len(out))
 }
