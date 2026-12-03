@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"regexp"
 
-	"polydecode/decoder"
+	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
 // unicodeEscapeRe matches one \uXXXX escape.

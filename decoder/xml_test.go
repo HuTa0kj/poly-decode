@@ -3,7 +3,7 @@ package decoder_test
 import (
 	"testing"
 
-	"polydecode/decoder"
+	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
 func TestXMLDecode(t *testing.T) {

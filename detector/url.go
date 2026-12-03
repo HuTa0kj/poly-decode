@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"polydecode/decoder"
+	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
 // urlEscapeRe matches one valid percent escape.

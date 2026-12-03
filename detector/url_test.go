@@ -3,7 +3,7 @@ package detector_test
 import (
 	"testing"
 
-	"polydecode/detector"
+	"github.com/HuTa0kj/poly-decode/detector"
 )
 
 func TestURLDetection(t *testing.T) {

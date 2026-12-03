@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"polydecode/internal/runner"
+	"github.com/HuTa0kj/poly-decode/internal/runner"
 )
 
 // captureStdout runs fn while capturing everything written to stdout.

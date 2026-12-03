@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"regexp"
 
-	"polydecode/decoder"
+	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
 // utf7RunRe matches a potential UTF-7 shift sequence: "+" plus a run

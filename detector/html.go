@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"polydecode/decoder"
+	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
 // entityRe matches entity-like sequences: numeric character

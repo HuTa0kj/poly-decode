@@ -1,4 +1,4 @@
-module polydecode
+module github.com/HuTa0kj/poly-decode
 
 go 1.25.11
 

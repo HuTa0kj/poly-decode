@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"polydecode/decoder"
+	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
 // minBase64Len is the shortest input considered for base64

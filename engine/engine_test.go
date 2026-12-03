@@ -6,9 +6,9 @@ import (
 	"bytes"
 	"testing"
 
-	"polydecode/decoder"
-	"polydecode/detector"
-	"polydecode/engine"
+	"github.com/HuTa0kj/poly-decode/decoder"
+	"github.com/HuTa0kj/poly-decode/detector"
+	"github.com/HuTa0kj/poly-decode/engine"
 )
 
 func equalStrings(a, b []string) bool {

@@ -3,7 +3,7 @@ package detector_test
 import (
 	"testing"
 
-	"polydecode/detector"
+	"github.com/HuTa0kj/poly-decode/detector"
 )
 
 func TestUTF7Detection(t *testing.T) {

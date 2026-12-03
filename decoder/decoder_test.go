@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"polydecode/decoder"
+	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
 func TestDefaultRegistry(t *testing.T) {

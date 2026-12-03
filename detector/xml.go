@@ -3,7 +3,7 @@ package detector
 import (
 	"fmt"
 
-	"polydecode/decoder"
+	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
 // XMLDetector detects XML entities. XML only knows the five

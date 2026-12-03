@@ -14,8 +14,8 @@ import (
 	"fmt"
 	"sort"
 
-	"polydecode/decoder"
-	"polydecode/detector"
+	"github.com/HuTa0kj/poly-decode/decoder"
+	"github.com/HuTa0kj/poly-decode/detector"
 )
 
 // Config bounds an engine run. The defaults are initial research
