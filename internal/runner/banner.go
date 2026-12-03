@@ -2,6 +2,7 @@ package runner
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/projectdiscovery/gologger"
 )
@@ -14,5 +15,5 @@ func ShowBanner() {
  / ____/ /_/ / / /_/ / /_/ /  __/ /__/ /_/ / /_/ /  __/
 /_/    \____/_/\__, /_____/\___/\___/\____/\__,_/\___/ 
               /____/                                       %s`, Version)
-	fmt.Println()
+	fmt.Fprintln(os.Stderr)
 }
