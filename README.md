@@ -17,7 +17,7 @@ Command-line flags:
 
 ```
 INPUT:
-   -i, -input string  input text, or a file path to read it from
+   -i, -input string  input text, a file path to read it from, or empty to read stdin
 
 DECODER:
    -t, -decoder string  decoders to apply, comma separated, 'all', 'detect', 'auto' or 'graph'
@@ -52,6 +52,9 @@ polydecode -i 'a+b%20c' -t graph
 
 # Long encoded text can be imported from a file
 polydecode -i xxx.txt -t auto
+
+# Pipe input: with -i left empty the payload is read from stdin
+cat payload.txt | polydecode -t auto
 ```
 
 Example of decoding multiple layers of complex encodings:

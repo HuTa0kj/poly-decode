@@ -2,6 +2,7 @@ package runner
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/projectdiscovery/goflags"
 	"github.com/projectdiscovery/gologger"
@@ -22,7 +23,7 @@ func ParseOptions() (*Options, error) {
 	flagSet.SetDescription(ToolDesc)
 
 	flagSet.CreateGroup("input", "Input",
-		flagSet.StringVarP(&options.Input, "input", "i", "", "input text, or a file path to read it from"),
+		flagSet.StringVarP(&options.Input, "input", "i", "", "input text, a file path to read it from, or empty to read stdin"),
 	)
 
 	flagSet.CreateGroup("decoder", "Decoder",
@@ -64,9 +65,11 @@ func ParseOptions() (*Options, error) {
 }
 
 func (o *Options) validateOptions() error {
-	//
-	if o.Input == "" {
-		return fmt.Errorf("Input is required")
+	// With no -i the payload is expected on stdin, but only require it
+	// when stdin is a terminal: otherwise an interactive run would
+	// appear to hang waiting for piped input that never comes.
+	if o.Input == "" && stdinIsTerminal() {
+		return fmt.Errorf("Input is required, use -i <text|file> or pipe input on stdin")
 	}
 	if o.Decoder == "" {
 		return fmt.Errorf("Decoder is required, use -t <name>, -t all, -t detect, -t auto or -t graph")
@@ -75,6 +78,16 @@ func (o *Options) validateOptions() error {
 		return fmt.Errorf("Limit must be greater than 0")
 	}
 	return nil
+}
+
+// stdinIsTerminal reports whether stdin is attached to a terminal,
+// used to tell an interactive run (no piped payload) apart from a pipe.
+func stdinIsTerminal() bool {
+	info, err := os.Stdin.Stat()
+	if err != nil {
+		return false
+	}
+	return info.Mode()&os.ModeCharDevice != 0
 }
 
 // Display Key Options

@@ -85,6 +85,30 @@ func TestRunDecoderList(t *testing.T) {
 	}
 }
 
+func TestRunStdinInput(t *testing.T) {
+	// With no -i the payload is read from stdin.
+	old := os.Stdin
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdin = pr
+	defer func() { os.Stdin = old }()
+	if _, err := pw.WriteString("SGVsbG8="); err != nil {
+		t.Fatal(err)
+	}
+	_ = pw.Close()
+	run := newRunner(t, "", "base64")
+	out := captureStdout(t, func() {
+		if err := run.Run(); err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	if out != "Hello\n" {
+		t.Errorf("output = %q, want %q", out, "Hello\n")
+	}
+}
+
 func TestRunFileInput(t *testing.T) {
 	// A value that names an existing file is read from disk.
 	path := filepath.Join(t.TempDir(), "payload.txt")

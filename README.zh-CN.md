@@ -17,7 +17,7 @@ PolyDecode 是一个面向安全分析的编码识别与还原工具，用于还
 
 ```
 INPUT:
-   -i, -input string  input text, or a file path to read it from
+   -i, -input string  input text, a file path to read it from, or empty to read stdin
 
 DECODER:
    -t, -decoder string  decoders to apply, comma separated, 'all', 'detect', 'auto' or 'graph'
@@ -52,6 +52,9 @@ polydecode -i 'a+b%20c' -t graph
 
 # 长编码文本可从文件导入
 polydecode -i xxx.txt -t auto
+
+# 管道输入，-i 留空时从 stdin 读取
+cat payload.txt | polydecode -t auto
 ```
 
 解码多重复杂编码的示例：

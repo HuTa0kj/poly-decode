@@ -2,6 +2,7 @@ package runner
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strconv"
@@ -18,8 +19,9 @@ import (
 
 type Runner struct {
 	Options *Options
-	// input is the resolved payload: the file content when
-	// Options.Input names an existing file, the raw value otherwise.
+	// input is the resolved payload: stdin when Options.Input is empty,
+	// the file content when it names an existing file, the raw value
+	// otherwise.
 	input []byte
 }
 
@@ -31,10 +33,14 @@ func New(options *Options) (*Runner, error) {
 	return &Runner{Options: options, input: input}, nil
 }
 
-// loadInput returns the payload bytes. A value that names an existing
-// regular file is read from disk so that long encoded text can be
-// passed by path; anything else is treated as literal text.
+// loadInput returns the payload bytes. An empty value reads stdin so
+// that payloads can be piped in. A value that names an existing regular
+// file is read from disk so that long encoded text can be passed by
+// path; anything else is treated as literal text.
 func loadInput(value string) ([]byte, error) {
+	if value == "" {
+		return io.ReadAll(os.Stdin)
+	}
 	info, err := os.Stat(value)
 	if err != nil {
 		return []byte(value), nil
