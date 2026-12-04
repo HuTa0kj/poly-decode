@@ -210,11 +210,30 @@ func TestRunGraph(t *testing.T) {
 			t.Errorf("Run: %v", err)
 		}
 	})
-	if !strings.Contains(out, "url-query → url-query") {
-		t.Errorf("output = %q, want the decode chain", out)
+	if !strings.Contains(out, "[2 layers, 4 paths] url-query → url-query") {
+		t.Errorf("output = %q, want the shortest chain with the path count", out)
 	}
 	if !strings.Contains(out, "'") {
 		t.Errorf("output = %q, want the decoded content", out)
+	}
+}
+
+func TestRunGraphAlternates(t *testing.T) {
+	// url-query and url-path decode each layer, so four chains reach
+	// the same content and the alternates are listed under the header.
+	r := newRunner(t, "%2527", "graph")
+	out := captureStdout(t, func() {
+		if err := r.Run(); err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	if !strings.Contains(out, "alt: url-query → url-path") ||
+		!strings.Contains(out, "alt: url-path → url-query") ||
+		!strings.Contains(out, "alt: url-path → url-path") {
+		t.Errorf("output = %q, want the three alternate chains", out)
+	}
+	if strings.Contains(out, "paths capped") {
+		t.Errorf("output = %q, want no truncation note at four paths", out)
 	}
 }
 
@@ -360,9 +379,16 @@ func TestRunJSONGraph(t *testing.T) {
 		t.Fatalf("chains missing: %v", res)
 	}
 	first := chains[0].(map[string]any)
-	chain, ok := first["chain"].([]any)
-	if !ok || len(chain) != 2 {
-		t.Errorf("chain = %v, want two url-query steps", first["chain"])
+	paths, ok := first["paths"].([]any)
+	if !ok || len(paths) != 4 {
+		t.Fatalf("paths = %v, want the four query/path combinations", first["paths"])
+	}
+	shortest := paths[0].([]any)
+	if len(shortest) != 2 || shortest[0] != "url-query" || shortest[1] != "url-query" {
+		t.Errorf("shortest path = %v, want two url-query steps", shortest)
+	}
+	if _, ok := first["paths_truncated"]; ok {
+		t.Errorf("paths_truncated present at four paths: %v", first)
 	}
 	if first["output"] != "'" {
 		t.Errorf("output = %v, want %q", first["output"], "'")

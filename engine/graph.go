@@ -107,34 +107,37 @@ func (g *DecodeGraph) PathTo(n *GraphNode) []GraphEdge {
 	return nil
 }
 
-// AllPaths returns up to max paths from the root to the node, each
-// path listing its nodes from the root to the target.
-func (g *DecodeGraph) AllPaths(n *GraphNode, max int) [][]*GraphNode {
+// AllPaths returns up to max decode chains from the root to the node,
+// each chain listing its edges from the root to the target. Parallel
+// edges between the same two nodes count as separate chains, because
+// they name different decoders. Chains come out in depth-first order,
+// so callers that want the shortest first must sort by edge count.
+func (g *DecodeGraph) AllPaths(n *GraphNode, max int) [][]GraphEdge {
 	if n == nil || g.Root == nil || max <= 0 {
 		return nil
 	}
-	var out [][]*GraphNode
-	var path []*GraphNode
-	visited := map[int]bool{}
+	var out [][]GraphEdge
+	var path []GraphEdge
+	visited := map[int]bool{g.Root.ID: true}
 	var walk func(id int)
 	walk = func(id int) {
 		if len(out) >= max {
 			return
 		}
-		node, _ := g.Node(id)
-		path = append(path, node)
-		visited[id] = true
 		if id == n.ID {
-			out = append(out, append([]*GraphNode(nil), path...))
-		} else {
-			for _, e := range g.OutEdges(id) {
-				if !visited[e.To] {
-					walk(e.To)
-				}
-			}
+			out = append(out, append([]GraphEdge(nil), path...))
+			return
 		}
-		visited[id] = false
-		path = path[:len(path)-1]
+		for _, e := range g.OutEdges(id) {
+			if visited[e.To] {
+				continue
+			}
+			visited[e.To] = true
+			path = append(path, e)
+			walk(e.To)
+			path = path[:len(path)-1]
+			visited[e.To] = false
+		}
 	}
 	walk(g.Root.ID)
 	return out

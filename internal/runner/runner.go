@@ -211,9 +211,41 @@ func (r *Runner) runAuto() error {
 	return nil
 }
 
+// maxPaths caps how many decode chains graph mode reports per output
+// group. Enumeration asks for one more so that truncation is detected
+// exactly instead of assumed at the boundary.
+const maxPaths = 8
+
+// graphChains collects every decode chain that reaches the group's
+// terminal node, shortest first, capped at maxPaths. Parallel edges
+// between the same nodes are separate chains because they name
+// different decoders. The second return value reports truncation.
+func graphChains(g *engine.DecodeGraph, node *engine.GraphNode) ([][]string, bool) {
+	paths := g.AllPaths(node, maxPaths+1)
+	truncated := len(paths) > maxPaths
+	if truncated {
+		paths = paths[:maxPaths]
+	}
+	sort.SliceStable(paths, func(i, j int) bool {
+		return len(paths[i]) < len(paths[j])
+	})
+	chains := make([][]string, 0, len(paths))
+	for _, p := range paths {
+		names := make([]string, 0, len(p))
+		for _, e := range p {
+			names = append(names, e.Decoder)
+		}
+		chains = append(chains, names)
+	}
+	if len(chains) == 0 {
+		chains = [][]string{{}}
+	}
+	return chains, truncated
+}
+
 // runGraph explores the input with the multi-path engine and prints
-// one report line per distinct terminal output: the decode chain and
-// the decoded content.
+// one report per distinct terminal output: every decode chain that
+// reaches it, shortest first, and the decoded content.
 func (r *Runner) runGraph() error {
 	cfg := engine.DefaultConfig()
 	cfg.MaxDepth = r.Options.Limit
@@ -225,13 +257,12 @@ func (r *Runner) runGraph() error {
 	if r.Options.JSON {
 		chains := make([]jsonGraphChain, 0, len(groups))
 		for _, group := range groups {
-			node := group[0]
-			chain := res.Graph.PathTo(node)
-			names := make([]string, 0, len(chain))
-			for _, e := range chain {
-				names = append(names, e.Decoder)
-			}
-			chains = append(chains, jsonGraphChain{Chain: names, Output: printable(node.Output)})
+			paths, truncated := graphChains(res.Graph, group[0])
+			chains = append(chains, jsonGraphChain{
+				Paths:          paths,
+				PathsTruncated: truncated,
+				Output:         printable(group[0].Output),
+			})
 		}
 		return writeJSON(jsonGraphResult{
 			Chains:  chains,
@@ -241,22 +272,28 @@ func (r *Runner) runGraph() error {
 		})
 	}
 	for i, group := range groups {
-		node := group[0]
-		chain := res.Graph.PathTo(node)
-		var names []string
-		for _, e := range chain {
-			names = append(names, e.Decoder)
-		}
-		joined := strings.Join(names, " → ")
+		paths, truncated := graphChains(res.Graph, group[0])
+		shortest := paths[0]
+		joined := strings.Join(shortest, " → ")
 		if joined == "" {
 			joined = "(no decode)"
 		}
 		unit := "layers"
-		if len(names) == 1 {
+		if len(shortest) == 1 {
 			unit = "layer"
 		}
-		out := display(node.Output)
-		fmt.Printf("%d. [%d %s] %s\n   %s\n", i+1, len(names), unit, joined, out)
+		label := fmt.Sprintf("[%d %s]", len(shortest), unit)
+		if len(paths) > 1 {
+			label = fmt.Sprintf("[%d %s, %d paths]", len(shortest), unit, len(paths))
+		}
+		fmt.Printf("%d. %s %s\n", i+1, label, joined)
+		for _, alt := range paths[1:] {
+			fmt.Printf("   alt: %s\n", strings.Join(alt, " → "))
+		}
+		if truncated {
+			fmt.Printf("   (paths capped at %d)\n", maxPaths)
+		}
+		fmt.Printf("   %s\n", display(group[0].Output))
 	}
 	gologger.Info().Msgf("graph: %d nodes, %d edges, %d distinct outputs", res.Nodes, len(res.Graph.Edges), len(groups))
 	if res.Stopped != "" {

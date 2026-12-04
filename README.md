@@ -50,7 +50,7 @@ polydecode -i '%2527' -t detect
 # Auto decoding: the decoding chain goes to stderr, the final content to stdout
 polydecode -i '%2527' -t auto
 
-# Graph decoding: prints each deduplicated terminal result with its chain and content
+# Graph decoding: prints each deduplicated terminal result with its decode chains and content
 polydecode -i 'a+b%20c' -t graph
 
 # Long encoded text can be imported from a file
@@ -103,7 +103,7 @@ Supported decoding modes:
 | all | try every decoder |
 | detect | print candidate encodings, confidence, evidence, and decoded content |
 | auto | single-path automatic layer-by-layer decoding |
-| graph | multi-path decoding that shares nodes by content and merges results |
+| graph | multi-path decoding that shares nodes by content and reports every chain per result |
 
 ## How It Works
 
@@ -185,15 +185,17 @@ func main() {
 	out, _ := engine.New(engine.DefaultConfig()).Run([]byte("%2527"))
 	fmt.Println(out.Decoders(), string(out.Output()))
 
-	// Multi-path decoding, same as -t graph; chains grouped by deduplicated terminal content
+	// Multi-path decoding, same as -t graph; every decode chain per
+	// deduplicated terminal content, parallel edges included
 	g, _ := engine.NewGraph(engine.DefaultConfig()).Run([]byte("a+b%20c"))
 	for i, group := range g.OutputGroups() {
-		node := group[0]
-		var chain []string
-		for _, e := range g.Graph.PathTo(node) {
-			chain = append(chain, e.Decoder)
+		for _, p := range g.Graph.AllPaths(group[0], 8) {
+			var chain []string
+			for _, e := range p {
+				chain = append(chain, e.Decoder)
+			}
+			fmt.Printf("%d. %s\n   %s\n", i+1, strings.Join(chain, " → "), group[0].Output)
 		}
-		fmt.Printf("%d. %s\n   %s\n", i+1, strings.Join(chain, " → "), node.Output)
 	}
 }
 ```

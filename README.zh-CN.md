@@ -50,7 +50,7 @@ polydecode -i '%2527' -t detect
 # 自动还原，还原链输出到标准错误，最终内容输出到标准输出
 polydecode -i '%2527' -t auto
 
-# 多路径还原，输出每个去重终止结果的解码链与内容
+# 多路径还原，输出每个去重终止结果的全部解码链与内容
 polydecode -i 'a+b%20c' -t graph
 
 # 长编码文本可从文件导入
@@ -102,7 +102,7 @@ polydecode -t graph -i ./examples/payload.txt
 | all        | 全量尝试所有解码器                     |
 | detect     | 输出候选编码、置信度、证据与解码内容   |
 | auto       | 单路径自动逐层还原                     |
-| graph      | 多路径还原，按内容共享节点并汇总结果   |
+| graph      | 多路径还原，按内容共享节点并输出全部解码链 |
 
 ## 工作流程
 
@@ -184,15 +184,16 @@ func main() {
 	out, _ := engine.New(engine.DefaultConfig()).Run([]byte("%2527"))
 	fmt.Println(out.Decoders(), string(out.Output()))
 
-	// 多路径还原，对应 -t graph，按去重后的终止内容分组输出解码链
+	// 多路径还原，对应 -t graph，输出到每个去重终止内容的全部解码链，平行边计为不同链
 	g, _ := engine.NewGraph(engine.DefaultConfig()).Run([]byte("a+b%20c"))
 	for i, group := range g.OutputGroups() {
-		node := group[0]
-		var chain []string
-		for _, e := range g.Graph.PathTo(node) {
-			chain = append(chain, e.Decoder)
+		for _, p := range g.Graph.AllPaths(group[0], 8) {
+			var chain []string
+			for _, e := range p {
+				chain = append(chain, e.Decoder)
+			}
+			fmt.Printf("%d. %s\n   %s\n", i+1, strings.Join(chain, " → "), group[0].Output)
 		}
-		fmt.Printf("%d. %s\n   %s\n", i+1, strings.Join(chain, " → "), node.Output)
 	}
 }
 ```

@@ -33,17 +33,22 @@ func TestGraphSharesNodeAcrossDecoders(t *testing.T) {
 }
 
 func TestGraphSameResultPaths(t *testing.T) {
-	// Four paths (query/path combinations) lead to the same content.
+	// Four chains (query/path combinations) lead to the same content.
 	res := runGraph(t, "%2527")
 	target := res.Terminals[0]
 	paths := res.Graph.AllPaths(target, 10)
 	if len(paths) != 4 {
 		t.Fatalf("paths = %d, want 4", len(paths))
 	}
+	combos := map[string]bool{}
 	for _, p := range paths {
-		if len(p) != 3 || p[0].ID != 1 || p[2].ID != 3 {
-			t.Errorf("path = %v, want 1 -> 2 -> 3", nodeIDs(p))
+		if len(p) != 2 || p[0].From != 1 || p[1].To != 3 {
+			t.Errorf("path = %v, want edges 1 -> 2 -> 3", p)
 		}
+		combos[p[0].Decoder+"/"+p[1].Decoder] = true
+	}
+	if len(combos) != 4 {
+		t.Errorf("decoder combinations = %v, want all four query/path pairs", combos)
 	}
 	// PathTo returns one shortest chain with two decode steps.
 	chain := res.Graph.PathTo(target)
@@ -167,14 +172,6 @@ func TestGraphOversizedInput(t *testing.T) {
 func terminalIDs(res *engine.GraphResult) []int {
 	var ids []int
 	for _, n := range res.Terminals {
-		ids = append(ids, n.ID)
-	}
-	return ids
-}
-
-func nodeIDs(nodes []*engine.GraphNode) []int {
-	var ids []int
-	for _, n := range nodes {
 		ids = append(ids, n.ID)
 	}
 	return ids

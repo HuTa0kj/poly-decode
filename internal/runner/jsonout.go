@@ -59,11 +59,14 @@ type jsonAutoResult struct {
 }
 
 // jsonGraphChain is one distinct terminal content in graph mode with
-// the decode chain that reaches it. The chain is empty for untouched
-// input.
+// every decode chain that reaches it, shortest first. Parallel edges
+// that name different decoders produce separate chains. The paths are
+// empty for untouched input; PathsTruncated marks a list capped at
+// maxPaths.
 type jsonGraphChain struct {
-	Chain  []string `json:"chain"`
-	Output string   `json:"output"`
+	Paths          [][]string `json:"paths"`
+	Output         string     `json:"output"`
+	PathsTruncated bool       `json:"paths_truncated,omitempty"`
 }
 
 // jsonGraphResult is the graph mode payload.
