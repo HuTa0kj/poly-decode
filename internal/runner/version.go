@@ -1,8 +1,8 @@
 package runner
 
 // Version is the default for local builds; release CI overrides it via
-var Version = "0.1.0"
+var Version = "0.2.0"
 
 const (
-	ToolDesc = "Automatic identification and restoration of various encodings."
+	ToolDesc = "Multi-layer encoding reconstruction engine: performs automatic identification, recursive decoding, and exhaustive resolution of ambiguities, while displaying the complete reconstruction chain."
 )
