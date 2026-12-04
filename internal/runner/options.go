@@ -16,6 +16,7 @@ type Options struct {
 	Limit   int
 	Debug   bool
 	JSON    bool
+	Tree    bool
 }
 
 func ParseOptions() (*Options, error) {
@@ -41,6 +42,7 @@ func ParseOptions() (*Options, error) {
 
 	flagSet.CreateGroup("output", "Output",
 		flagSet.BoolVarP(&options.JSON, "json", "j", false, "write results as JSON to stdout, diagnostics stay on stderr"),
+		flagSet.BoolVarP(&options.Tree, "tree", "tr", false, "graph mode: draw the decode graph as a tree instead of the chain listing"),
 	)
 
 	if err := flagSet.Parse(); err != nil {

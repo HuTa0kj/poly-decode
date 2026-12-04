@@ -30,6 +30,7 @@ DEBUG:
 
 OUTPUT:
    -j, -json  write results as JSON to stdout, diagnostics stay on stderr
+   -tr, -tree  graph mode: draw the decode graph as a tree instead of the chain listing
 ```
 
 常用示例：
@@ -148,6 +149,20 @@ flowchart TD
     N4 -->|"url-query · 0.95"| N5["'<br/>第 4 层 · 终止"]
     N4 -->|"url-path · 0.95"| N5
 ```
+
+graph 模式逐组列出到达每种终止内容的全部解码链——最短在前，其余以 alt 行列出，每组封顶 8 条，恢复出的内容在终端直连时以加粗绿色标出；JSON 输出携带相同 paths 字段并以 paths_truncated 标记截断。--tree 把探索过程画成一棵树：每行一步解码（终端直连时解码器名着色、括注信息暗淡），节点只展开一次，收敛点以 (= 节点号) 引用，叶子标注停止原因（loop、max-depth）。上面的载荷实际输出：
+
+```
+SlRJMU1qYz0=  (input)
+└── base64 → JTI1Mjc=
+    └── base64 → %2527
+        ├── url-query → %27
+        │   ├── url-query → '
+        │   └── url-path → '  (= 5)
+        └── url-path → %27  (= 4)
+```
+
+需要逐组复制解码链时用 --chains（最短在前，封顶 8 条），完整内容走 --json。
 
 ## 作为库使用
 

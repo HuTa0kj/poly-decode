@@ -204,6 +204,9 @@ func TestRunAutoNoProgress(t *testing.T) {
 }
 
 func TestRunGraph(t *testing.T) {
+	// The default graph view lists every chain per output: url-query
+	// and url-path decode each layer, so four chains reach the same
+	// content.
 	r := newRunner(t, "%2527", "graph")
 	out := captureStdout(t, func() {
 		if err := r.Run(); err != nil {
@@ -213,20 +216,6 @@ func TestRunGraph(t *testing.T) {
 	if !strings.Contains(out, "[2 layers, 4 paths] url-query → url-query") {
 		t.Errorf("output = %q, want the shortest chain with the path count", out)
 	}
-	if !strings.Contains(out, "'") {
-		t.Errorf("output = %q, want the decoded content", out)
-	}
-}
-
-func TestRunGraphAlternates(t *testing.T) {
-	// url-query and url-path decode each layer, so four chains reach
-	// the same content and the alternates are listed under the header.
-	r := newRunner(t, "%2527", "graph")
-	out := captureStdout(t, func() {
-		if err := r.Run(); err != nil {
-			t.Errorf("Run: %v", err)
-		}
-	})
 	if !strings.Contains(out, "alt: url-query → url-path") ||
 		!strings.Contains(out, "alt: url-path → url-query") ||
 		!strings.Contains(out, "alt: url-path → url-path") {
@@ -237,15 +226,51 @@ func TestRunGraphAlternates(t *testing.T) {
 	}
 }
 
+func TestRunGraphTree(t *testing.T) {
+	// --tree draws the graph from the root. url-query and url-path
+	// decode each layer, so node 2 and node 3 each carry two incoming
+	// edges and later arrivals reference the drawn node.
+	r := newRunner(t, "%2527", "graph")
+	r.Options.Tree = true
+	out := captureStdout(t, func() {
+		if err := r.Run(); err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	for _, want := range []string{
+		"%2527  (input)",
+		"├── url-query → %27",
+		"│   ├── url-query → '",
+		"│   └── url-path → '  (= 3)",
+		"└── url-path → %27  (= 2)",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q misses the tree line %q", out, want)
+		}
+	}
+}
+
 func TestRunGraphNoDecode(t *testing.T) {
+	// Nothing decodes: the default view reports the untouched root as
+	// a zero-layer entry, --tree shows it as the root line.
 	r := newRunner(t, "hello", "graph")
 	out := captureStdout(t, func() {
 		if err := r.Run(); err != nil {
 			t.Errorf("Run: %v", err)
 		}
 	})
-	if !strings.Contains(out, "(no decode)") || !strings.Contains(out, "hello") {
+	if !strings.Contains(out, "[0 layers] (no decode)") || !strings.Contains(out, "hello") {
 		t.Errorf("output = %q, want the untouched root report", out)
+	}
+
+	r.Options.Tree = true
+	out = captureStdout(t, func() {
+		if err := r.Run(); err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	if !strings.Contains(out, "hello  (input, no decode)") {
+		t.Errorf("output = %q, want the untouched root tree line", out)
 	}
 }
 

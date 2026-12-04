@@ -30,6 +30,7 @@ DEBUG:
 
 OUTPUT:
    -j, -json  write results as JSON to stdout, diagnostics stay on stderr
+   -tr, -tree  graph mode: draw the decode graph as a tree instead of the chain listing
 ```
 
 Common examples:
@@ -149,6 +150,20 @@ flowchart TD
     N4 -->|"url-query · 0.95"| N5["'<br/>Layer 4 · terminal"]
     N4 -->|"url-path · 0.95"| N5
 ```
+
+Graph mode lists every decode chain that reaches each distinct terminal content — shortest first, the rest as alt lines, capped at 8 paths per output, with the recovered content highlighted on an interactive terminal. JSON carries the same paths plus a paths_truncated flag. --tree draws the exploration as a tree instead: one line per decode step (decoder names colored and markers dimmed on an interactive terminal), nodes expanded once with (= N) references for convergence points, leaves marked with the stop reason (loop, max-depth). The payload above prints as:
+
+```
+SlRJMU1qYz0=  (input)
+└── base64 → JTI1Mjc=
+    └── base64 → %2527
+        ├── url-query → %27
+        │   ├── url-query → '
+        │   └── url-path → '  (= 5)
+        └── url-path → %27  (= 4)
+```
+
+Use --chains to list every chain per distinct terminal output (shortest first, capped at 8) when you need to copy one; JSON carries the same paths.
 
 ## Use as a Library
 
