@@ -82,6 +82,109 @@ polydecode -t graph -i ./examples/payload.txt
 [INF] [2026-12-03 11:28:03] decode took 0.0001s
 [INF] [2026-12-03 11:28:03] Task Completed
 ```
+
+## 场景示例
+
+`examples/` 收录了六个真实场景的示例载荷。除 `batch-payloads.txt` 为每行一个载荷外，其余每个文件都是单个载荷，用 `-i` 指向文件即可运行。以下输出均为真实运行结果，只截取了关键行。
+
+| 场景 | 文件 | 演示内容 |
+| --- | --- | --- |
+| 多层 Base64 | nested-base64.txt | 三层 Base64 逐层剥离 |
+| URL 双重编码 | double-url-encoding.txt | 双重百分号编码的 SQL 注入探测串 |
+| 混合编码 | mixed-encoding.txt | Base64、HEX、Unicode 转义串在同一条还原链 |
+| 歧义解码 | ambiguous-decoding.txt | 同一输入的两种合法解码被同时保留 |
+| Web 载荷 | web-payload.txt | 双重编码的请求行还原出原始攻击内容 |
+
+### 歧义解码：同一输入，两种合法解码
+
+这正是 Decode Graph 的用武之地。`414243444546` 是一串普通数字，但它确实存在歧义：按 HEX 字节对读出 `ABCDEF`，按八进制（按 C 词法规则分组）读出 `!"#$%&`，两种读法没有对错之分。
+
+`auto` 沿置信度最高的候选走，只报告一条链：
+
+```text
+layer 1: hex (confidence 0.70)
+ABCDEF
+```
+
+`graph` 保留另一条路径，输出两个终止结果：
+
+```text
+1. [1 layer] hex
+   ABCDEF
+2. [1 layer] octal
+   !"#$%&
+```
+
+`--tree` 直接画出分叉：
+
+```text
+414243444546  (input)
+├── hex → ABCDEF
+└── octal → !"#$%&
+```
+
+同一输入、两条解码路径：`auto` 默默选定了其中一条，`graph` 把两条都保留并展示。只看单链结果，第二种读法就被完全隐藏了。
+
+### 多层 Base64
+
+三层叠加的 Base64，每层剥掉一层：
+
+```bash
+polydecode -t auto -i examples/nested-base64.txt
+```
+
+```text
+layer 1: base64 (confidence 0.85)
+layer 2: base64 (confidence 0.85)
+layer 3: base64 (confidence 0.85)
+flag{triple_base64_ok}
+```
+
+### URL 双重编码
+
+WAF 绕过风格的探测串，百分号编码了两遍，两层 URL 解码还原出原始注入测试：
+
+```bash
+polydecode -t auto -i examples/double-url-encoding.txt
+```
+
+```text
+layer 1: url-query (confidence 0.80)
+layer 2: url-query (confidence 0.80)
+' OR '1'='1 --
+```
+
+### 混合编码
+
+Base64、HEX、Unicode 转义各占同一条链的一层：
+
+```bash
+polydecode -t auto -i examples/mixed-encoding.txt
+```
+
+```text
+layer 1: base64 (confidence 0.60)
+layer 2: hex (confidence 0.70)
+layer 3: unicode (confidence 0.85)
+PolyDecode
+```
+
+### Web 载荷
+
+query 参数被双重百分号编码的请求行。graph 模式还原出原始攻击，并列出收敛到同一内容的四种 query/path 路由组合：
+
+```bash
+polydecode -t graph -i examples/web-payload.txt
+```
+
+```text
+1. [2 layers, 4 paths] url-query → url-query
+   alt: url-query → url-path
+   alt: url-path → url-query
+   alt: url-path → url-path
+   GET /product?id=1' UNION SELECT username, password FROM users-- HTTP/1.1
+```
+
 ## 支持的编码
 
 | 编码 | 解码器 | 形式与说明 |
@@ -162,7 +265,7 @@ SlRJMU1qYz0=  (input)
         └── url-path → %27  (= 4)
 ```
 
-需要逐组复制解码链时用 --chains（最短在前，封顶 8 条），完整内容走 --json。
+上面的解码链列表就是 graph 模式的默认视图；JSON 输出携带相同的 paths 字段，便于脚本处理。
 
 ## 作为库使用
 
