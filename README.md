@@ -85,7 +85,7 @@ polydecode -t graph -i ./examples/payload.txt
 
 ## Worked Examples
 
-`examples/` contains payloads for six real-world scenarios. Each file holds a single payload, except `batch-payloads.txt`, which holds one payload per line; point `-i` at a file to run an example. The outputs below are real, trimmed to the lines that matter.
+`examples/` contains payloads for five real-world scenarios, one payload per file; point `-i` at a file to run an example. The outputs below are real, trimmed to the lines that matter.
 
 | Scenario | File | Demonstrates |
 | --- | --- | --- |
