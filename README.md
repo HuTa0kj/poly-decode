@@ -31,6 +31,9 @@ DEBUG:
 OUTPUT:
    -j, -json  write results as JSON to stdout, diagnostics stay on stderr
    -tr, -tree  graph mode: draw the decode graph as a tree instead of the chain listing
+
+VERSION:
+   -version  display version and exit
 ```
 
 Common examples:

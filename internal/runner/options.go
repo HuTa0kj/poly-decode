@@ -17,6 +17,7 @@ type Options struct {
 	Debug   bool
 	JSON    bool
 	Tree    bool
+	Version bool
 }
 
 func ParseOptions() (*Options, error) {
@@ -45,8 +46,19 @@ func ParseOptions() (*Options, error) {
 		flagSet.BoolVarP(&options.Tree, "tree", "tr", false, "graph mode: draw the decode graph as a tree instead of the chain listing"),
 	)
 
+	flagSet.CreateGroup("version", "Version",
+		flagSet.BoolVar(&options.Version, "version", false, "display version and exit"),
+	)
+
 	if err := flagSet.Parse(); err != nil {
 		return nil, fmt.Errorf("Parse flags error: %v", err)
+	}
+
+	// -version stands alone: print it and skip the banner, input checks
+	// and other config output.
+	if options.Version {
+		fmt.Printf("polydecode %s\n", Version)
+		os.Exit(0)
 	}
 
 	// Show banner and version
