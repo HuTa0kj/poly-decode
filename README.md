@@ -193,8 +193,8 @@ polydecode -t graph -i examples/web-payload.txt
 | Encoding | Decoders | Form and notes |
 | --- | --- | --- |
 | URL percent-encoding | url-query, url-path | query mode decodes + as a space, path mode keeps + as-is |
-| Unicode escapes | unicode | JSON and JavaScript style \uXXXX, including surrogate pair joining |
-| HTML entities | html | named entities and numeric references, per HTML5 rules |
+| Unicode escapes | unicode | JSON and JavaScript style \uXXXX plus ES6 \u{...}, including surrogate pair joining |
+| HTML entities | html | named entities and numeric references, per HTML5 rules, numeric references optionally without a semicolon |
 | XML entities | xml | the five predefined entities and numeric references, with strict semicolon and lowercase x validation |
 | HEX | hex, hex-escape | contiguous hex byte strings (optional 0x prefix and separators) and \xNN escapes |
 | Octal | octal, octal-escape | contiguous octal digit strings (grouped by C lexing rules) and \NNN escapes |

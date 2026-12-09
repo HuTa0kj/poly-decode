@@ -7,13 +7,14 @@ import (
 	"github.com/HuTa0kj/poly-decode/decoder"
 )
 
-// unicodeEscapeRe matches one \uXXXX escape.
-var unicodeEscapeRe = regexp.MustCompile(`\\u[0-9a-fA-F]{4}`)
+// unicodeEscapeRe matches one escape: the JSON and JavaScript style
+// \uXXXX or the ES6 code point form \u{HEX}.
+var unicodeEscapeRe = regexp.MustCompile(`\\u(?:\{[0-9a-fA-F]{1,6}\}|[0-9a-fA-F]{4})`)
 
-// UnicodeDetector detects JSON and JavaScript style \uXXXX escapes.
-// A match requires at least one escape and a decode that changes the
-// input; multi-byte UTF-8 text alone is never treated as an escape
-// format.
+// UnicodeDetector detects JSON and JavaScript style \uXXXX escapes
+// and ES6 \u{...} code point escapes. A match requires at least one
+// escape and a decode that changes the input; multi-byte UTF-8 text
+// alone is never treated as an escape format.
 type UnicodeDetector struct{}
 
 func (d *UnicodeDetector) Name() string { return "unicode" }
@@ -49,6 +50,6 @@ func (d *UnicodeDetector) Detect(input []byte) Detection {
 	if hasDecoderNote(r, "lone surrogates") {
 		conf -= 0.1
 	}
-	ev := append(fragments(seqs, 4), fmt.Sprintf("%d \\uXXXX escapes", len(seqs)))
+	ev := append(fragments(seqs, 4), fmt.Sprintf("%d unicode escapes", len(seqs)))
 	return matched(enc, conf, ev, r.Output)
 }

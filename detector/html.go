@@ -9,8 +9,9 @@ import (
 )
 
 // entityRe matches entity-like sequences: numeric character
-// references and short named entities with a trailing semicolon.
-var entityRe = regexp.MustCompile(`&(?:#[0-9]+;|#[xX][0-9a-fA-F]+;|[a-zA-Z][a-zA-Z0-9]{1,9};)`)
+// references, which may omit the trailing semicolon under HTML5
+// legacy rules, and short named entities with a trailing semicolon.
+var entityRe = regexp.MustCompile(`&(?:#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[a-zA-Z][a-zA-Z0-9]{1,9};)`)
 
 // commonEntities are the entities that appear most often in real
 // payloads.

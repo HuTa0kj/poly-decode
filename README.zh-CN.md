@@ -193,8 +193,8 @@ polydecode -t graph -i examples/web-payload.txt
 | 编码 | 解码器 | 形式与说明 |
 | --- | --- | --- |
 | URL 百分号编码 | url-query、url-path | query 模式把 + 解为空格，path 模式保留 + |
-| Unicode 转义 | unicode | JSON 与 JavaScript 风格 \uXXXX，含代理对合并 |
-| HTML 实体 | html | 命名实体与数字引用，按 HTML5 规则 |
+| Unicode 转义 | unicode | JSON 与 JavaScript 风格 \uXXXX 及 ES6 \u{...}，含代理对合并 |
+| HTML 实体 | html | 命名实体与数字引用，按 HTML5 规则，数字引用可省略分号 |
 | XML 实体 | xml | 五个预定义实体与数字引用，严格校验分号与小写 x |
 | HEX | hex、hex-escape | 连续十六进制字节串（可带 0x 前缀与分隔符）与 \xNN 转义 |
 | 八进制 | octal、octal-escape | 连续八进制数字串（按 C 词法规则分组）与 \NNN 转义 |

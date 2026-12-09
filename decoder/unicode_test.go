@@ -15,6 +15,13 @@ func TestUnicodeDecode(t *testing.T) {
 		{"\\u00C9", "É"}, // uppercase hex
 		{"\\uD83D\\uDE00", "\U0001F600"},
 		{"x\\u0041y", "xAy"},
+		// ES6 code point escapes: one to six hex digits in braces.
+		{"\\u{41}", "A"},
+		{"\\u{1F600}", "\U0001F600"},
+		{"a\\u{E9}b", "aéb"},
+		{"\\u{4F60}\\u{597D}", "你好"},
+		{"\\u{000041}", "A"}, // leading zeros stay within six digits
+		{"x\\u{7F}y", "x\x7fy"},
 		{"\\u0000", "\x00"},
 		{"no escapes here", "no escapes here"},
 		{"中文不是转义", "中文不是转义"}, // UTF-8 content is not an escape format
@@ -25,7 +32,7 @@ func TestUnicodeDecode(t *testing.T) {
 
 func TestUnicodeLoneSurrogates(t *testing.T) {
 	d := &decoder.UnicodeDecoder{}
-	for _, in := range []string{"\\uD800", "\\uDC00"} {
+	for _, in := range []string{"\\uD800", "\\uDC00", "\\u{D800}"} {
 		r := d.Decode([]byte(in))
 		if r.Error != nil {
 			t.Fatalf("unicode(%q): %v", in, r.Error)
@@ -42,6 +49,11 @@ func TestUnicodeLoneSurrogates(t *testing.T) {
 func TestUnicodeMalformed(t *testing.T) {
 	d := &decoder.UnicodeDecoder{}
 	for _, in := range []string{"\\uZZZZ", "\\u00", "a\\u0b"} {
+		decodeNote(t, d, in, "malformed")
+	}
+	// Malformed braced forms stay untouched: empty, unterminated,
+	// too long or beyond the Unicode range.
+	for _, in := range []string{"\\u{}", "\\u{41", "a\\u{", "\\u{0011FFFF}", "\\u{110000}", "\\u{1F60G}"} {
 		decodeNote(t, d, in, "malformed")
 	}
 }
