@@ -24,5 +24,9 @@ func main() {
 		gologger.Error().Msg(err.Error())
 		os.Exit(1)
 	}
-	gologger.Info().Msg("Task Completed")
+	// -version prints one clean line; everything else closes with the
+	// completion marker.
+	if !options.Version {
+		gologger.Info().Msg("Task Completed")
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -25,23 +26,35 @@ type Runner struct {
 }
 
 func New(options *Options) (*Runner, error) {
+	r := &Runner{Options: options}
+	if options.Version {
+		// -version prints and exits before any input is touched, so
+		// it works without stdin or payload flags.
+		return r, nil
+	}
 	input, err := loadInput(options.Input)
 	if err != nil {
 		return nil, err
 	}
-	return &Runner{Options: options, input: input}, nil
+	r.input = input
+	return r, nil
 }
 
 // loadInput returns the payload bytes. An empty value reads stdin so
 // that payloads can be piped in. A value that names an existing regular
 // file is read from disk so that long encoded text can be passed by
-// path; anything else is treated as literal text.
+// path; anything else is treated as literal text. A missing value that
+// looks like a path gets a warning, because a mistyped file name
+// otherwise silently decodes as literal text.
 func loadInput(value string) ([]byte, error) {
 	if value == "" {
 		return io.ReadAll(os.Stdin)
 	}
 	info, err := os.Stat(value)
 	if err != nil {
+		if LooksLikePath(value) {
+			gologger.Warning().Msgf("input %s not found, decoding it as literal text", value)
+		}
 		return []byte(value), nil
 	}
 	if info.IsDir() {
@@ -50,9 +63,24 @@ func loadInput(value string) ([]byte, error) {
 	return os.ReadFile(value)
 }
 
+// LooksLikePath reports whether an unreadable -i value was probably
+// meant as a file path: it carries a path separator or a file
+// extension. Plain payloads (hex, base64, encoded text) never contain
+// either.
+func LooksLikePath(value string) bool {
+	if strings.ContainsAny(value, "/\\") {
+		return true
+	}
+	return filepath.Ext(value) != ""
+}
+
 // Run decodes the input and reports the elapsed time in seconds once
 // the decode finished without errors.
 func (r *Runner) Run() error {
+	if r.Options.Version {
+		fmt.Printf("polydecode %s\n", Version)
+		return nil
+	}
 	start := time.Now()
 	err := r.run()
 	if err != nil {

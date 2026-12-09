@@ -135,6 +135,36 @@ func TestInputDirectory(t *testing.T) {
 	}
 }
 
+func TestRunVersion(t *testing.T) {
+	// -version needs no payload: it must not read stdin and prints a
+	// single line.
+	r, err := runner.New(&runner.Options{Version: true})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	out := captureStdout(t, func() {
+		if err := r.Run(); err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	if !strings.HasPrefix(out, "polydecode ") || !strings.HasSuffix(out, "\n") {
+		t.Errorf("output = %q, want the version line", out)
+	}
+}
+
+func TestLooksLikePath(t *testing.T) {
+	for _, want := range []string{"payload.txt", "dir/input", "C:\\temp\\x", "./x"} {
+		if !runner.LooksLikePath(want) {
+			t.Errorf("LooksLikePath(%q) = false, want true", want)
+		}
+	}
+	for _, want := range []string{"%2527", "414243444546", "a+b%20c", "SGVsbG8="} {
+		if runner.LooksLikePath(want) {
+			t.Errorf("LooksLikePath(%q) = true, want false", want)
+		}
+	}
+}
+
 func TestRunSingleError(t *testing.T) {
 	r := newRunner(t, "100%", "url-query")
 	if err := r.Run(); err == nil {

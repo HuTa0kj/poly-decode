@@ -54,16 +54,17 @@ func ParseOptions() (*Options, error) {
 		return nil, fmt.Errorf("Parse flags error: %v", err)
 	}
 
-	// -version stands alone: print it and skip the banner, input checks
-	// and other config output.
-	if options.Version {
-		fmt.Printf("polydecode %s\n", Version)
-		os.Exit(0)
+	// -version skips the banner and the input checks; the runner
+	// prints it, so flag parsing stays free of side effects.
+	if !options.Version {
+		// Show banner and version
+		ShowBanner()
 	}
 
-	// Show banner and version
-	ShowBanner()
-
+	// Warnings must be visible by default: decoder notes and input
+	// warnings carry diagnostics the user acts on. Debug mode relaxes
+	// the level further.
+	gologger.DefaultLogger.SetMaxLevel(levels.LevelWarning)
 	// Debug Mode
 	if options.Debug {
 		gologger.DefaultLogger.SetMaxLevel(levels.LevelDebug)
@@ -84,6 +85,10 @@ func ParseOptions() (*Options, error) {
 }
 
 func (o *Options) validateOptions() error {
+	// -version works without any payload or mode flag.
+	if o.Version {
+		return nil
+	}
 	// With no -i the payload is expected on stdin, but only require it
 	// when stdin is a terminal: otherwise an interactive run would
 	// appear to hang waiting for piped input that never comes.
