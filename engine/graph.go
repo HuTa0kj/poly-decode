@@ -232,23 +232,34 @@ type graphState struct {
 	totalOutput int
 }
 
-// run expands the queued nodes breadth-first.
+// run expands the queued nodes breadth-first. The budget checks run
+// before a node is popped, so everything left in the queue after a
+// stop is a coherent frontier.
 func (st *graphState) run() {
 	cfg := st.eng.Config
 	for st.head < len(st.queue) {
 		node := st.queue[st.head]
-		st.head++
 		if st.res.Nodes >= cfg.MaxNodes {
 			st.res.Stopped = "max-nodes"
 			st.trace(node, "limit", "", 0, fmt.Sprintf("max nodes %d reached", cfg.MaxNodes))
-			return
+			break
 		}
 		if st.totalOutput >= cfg.MaxTotalOutput {
 			st.res.Stopped = "output-budget"
 			st.trace(node, "limit", "", 0, fmt.Sprintf("output budget %d bytes reached", cfg.MaxTotalOutput))
-			return
+			break
 		}
+		st.head++
 		st.expand(node)
+	}
+	// When a budget stopped the run, the queued-but-unexpanded nodes
+	// are the frontier: they hold content that was found but never
+	// expanded, so they carry the stop reason and count as leaves.
+	// Without this a budget hit would hide everything explored so far.
+	if st.res.Stopped != "" {
+		for _, n := range st.queue[st.head:] {
+			n.Stop = st.res.Stopped
+		}
 	}
 	st.computeTerminals()
 }

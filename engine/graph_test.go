@@ -119,6 +119,17 @@ func TestGraphBranchBudget(t *testing.T) {
 	if got := res.Graph.OutEdges(1); len(got) != 2 {
 		t.Errorf("root out-edges = %d, want 2 branches", len(got))
 	}
+	// The queued nodes the budget cut are the frontier of the
+	// exploration: they stay visible as terminals with the stop
+	// reason instead of silently disappearing.
+	if len(res.Terminals) == 0 {
+		t.Fatalf("terminals = %v, want the queued frontier", terminalIDs(res))
+	}
+	for _, n := range res.Terminals {
+		if n.Stop != "max-nodes" {
+			t.Errorf("terminal %d stop = %q, want max-nodes", n.ID, n.Stop)
+		}
+	}
 }
 
 // TestGraphLoopPrevention verifies that an output repeating an
