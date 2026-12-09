@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -23,6 +22,10 @@ type Runner struct {
 	// the file content when it names an existing file, the raw value
 	// otherwise.
 	input []byte
+	// Source records how the payload was read: "stdin", "file" or
+	// "string". It is reported with the input size, so a mistyped
+	// path shows up as an unexpected "string" source.
+	Source string
 }
 
 func New(options *Options) (*Runner, error) {
@@ -32,46 +35,34 @@ func New(options *Options) (*Runner, error) {
 		// it works without stdin or payload flags.
 		return r, nil
 	}
-	input, err := loadInput(options.Input)
+	input, source, err := loadInput(options.Input)
 	if err != nil {
 		return nil, err
 	}
 	r.input = input
+	r.Source = source
 	return r, nil
 }
 
-// loadInput returns the payload bytes. An empty value reads stdin so
-// that payloads can be piped in. A value that names an existing regular
-// file is read from disk so that long encoded text can be passed by
-// path; anything else is treated as literal text. A missing value that
-// looks like a path gets a warning, because a mistyped file name
-// otherwise silently decodes as literal text.
-func loadInput(value string) ([]byte, error) {
+// loadInput returns the payload bytes and how they were read. An
+// empty value reads stdin so that payloads can be piped in. A value
+// that names an existing regular file is read from disk so that long
+// encoded text can be passed by path; anything else is treated as
+// literal text and reported as source "string".
+func loadInput(value string) ([]byte, string, error) {
 	if value == "" {
-		return io.ReadAll(os.Stdin)
+		b, err := io.ReadAll(os.Stdin)
+		return b, "stdin", err
 	}
 	info, err := os.Stat(value)
 	if err != nil {
-		if LooksLikePath(value) {
-			gologger.Warning().Msgf("input %s not found, decoding it as literal text", value)
-		}
-		return []byte(value), nil
+		return []byte(value), "string", nil
 	}
 	if info.IsDir() {
-		return nil, fmt.Errorf("input %s is a directory", value)
+		return nil, "", fmt.Errorf("input %s is a directory", value)
 	}
-	return os.ReadFile(value)
-}
-
-// LooksLikePath reports whether an unreadable -i value was probably
-// meant as a file path: it carries a path separator or a file
-// extension. Plain payloads (hex, base64, encoded text) never contain
-// either.
-func LooksLikePath(value string) bool {
-	if strings.ContainsAny(value, "/\\") {
-		return true
-	}
-	return filepath.Ext(value) != ""
+	b, err := os.ReadFile(value)
+	return b, "file", err
 }
 
 // Run decodes the input and reports the elapsed time in seconds once
@@ -81,6 +72,10 @@ func (r *Runner) Run() error {
 		fmt.Printf("polydecode %s\n", Version)
 		return nil
 	}
+	// Report how the payload was read, so that a mistyped file path
+	// shows up as an unexpected "string" source instead of silently
+	// decoding literal text.
+	gologger.Info().Msgf("input source: %s (%d bytes)", r.Source, len(r.input))
 	start := time.Now()
 	err := r.run()
 	if err != nil {
@@ -222,7 +217,6 @@ func (r *Runner) runAuto() error {
 	}
 	for _, n := range res.Path() {
 		if n.Decoder == "" {
-			gologger.Info().Msgf("input: %d bytes", len(n.Input))
 			continue
 		}
 		gologger.Info().Msgf("layer %d: %s (confidence %.2f)", n.Depth, n.Decoder, n.Confidence)

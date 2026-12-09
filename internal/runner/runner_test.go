@@ -152,16 +152,26 @@ func TestRunVersion(t *testing.T) {
 	}
 }
 
-func TestLooksLikePath(t *testing.T) {
-	for _, want := range []string{"payload.txt", "dir/input", "C:\\temp\\x", "./x"} {
-		if !runner.LooksLikePath(want) {
-			t.Errorf("LooksLikePath(%q) = false, want true", want)
-		}
+func TestInputSource(t *testing.T) {
+	// A value that does not name a file is literal text.
+	r, err := runner.New(&runner.Options{Input: "%2527", Decoder: "auto"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, want := range []string{"%2527", "414243444546", "a+b%20c", "SGVsbG8="} {
-		if runner.LooksLikePath(want) {
-			t.Errorf("LooksLikePath(%q) = true, want false", want)
-		}
+	if r.Source != "string" {
+		t.Errorf("source = %q, want string", r.Source)
+	}
+	// An existing file is read from disk.
+	path := filepath.Join(t.TempDir(), "payload.txt")
+	if err := os.WriteFile(path, []byte("SGVsbG8="), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rf, err := runner.New(&runner.Options{Input: path, Decoder: "auto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rf.Source != "file" {
+		t.Errorf("source = %q, want file", rf.Source)
 	}
 }
 
