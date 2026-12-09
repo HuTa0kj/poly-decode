@@ -91,6 +91,66 @@ func TestGraphNoProgress(t *testing.T) {
 	}
 }
 
+// TestGraphAllPathsShortestFirst verifies the shortest-first guarantee:
+// a longer chain found earlier in the edge order must not displace a
+// shorter one. The const decoder reaches the target in one step; the
+// append decoder builds detours, so depth-first order would list the
+// two-step chain first.
+func TestGraphAllPathsShortestFirst(t *testing.T) {
+	decReg := decoder.NewRegistry()
+	detReg := detector.NewRegistry()
+	decReg.MustRegister(&stubDecoder{name: "append", fn: appendFn})
+	detReg.MustRegister(&stubDetector{name: "append", fn: appendFn})
+	decReg.MustRegister(&stubDecoder{name: "const", fn: constFn})
+	detReg.MustRegister(&stubDetector{name: "const", fn: constFn})
+	res, err := engine.NewGraphWithRegistries(engine.DefaultConfig(), decReg, detReg).Run([]byte("ab"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, ok := func() (*engine.GraphNode, bool) {
+		for _, n := range res.Graph.Nodes {
+			if string(n.Output) == "z" {
+				return n, true
+			}
+		}
+		return nil, false
+	}()
+	if !ok {
+		t.Fatal("no node decoding to z")
+	}
+	paths := res.Graph.AllPaths(target, 10)
+	if len(paths) < 3 {
+		t.Fatalf("paths = %d, want at least three chains", len(paths))
+	}
+	// Every chain is longer than the one before it.
+	for i := 1; i < len(paths); i++ {
+		if len(paths[i]) < len(paths[i-1]) {
+			t.Errorf("paths not shortest first: chain %d has %d edges, chain %d has %d",
+				i-1, len(paths[i-1]), i, len(paths[i]))
+		}
+	}
+	// The shortest chain is the direct const decode.
+	if string(paths[0][0].Decoder) != "const" || len(paths[0]) != 1 {
+		t.Errorf("shortest chain = %v, want one const step", paths[0])
+	}
+	// Edges carry the detection confidence for the step.
+	if paths[0][0].Confidence != 0.9 {
+		t.Errorf("edge confidence = %.2f, want 0.9 from the stub detector", paths[0][0].Confidence)
+	}
+	if res.Graph.AllPaths(res.Graph.Root, 5) != nil {
+		t.Error("AllPaths to the root should be nil")
+	}
+}
+
+// constFn maps any input to "z", so every node reaches the same
+// content in one step.
+func constFn(b []byte) []byte {
+	if string(b) == "z" {
+		return []byte("z!")
+	}
+	return []byte("z")
+}
+
 func runGraph(t *testing.T, input string) *engine.GraphResult {
 	t.Helper()
 	res, err := engine.NewGraph(engine.DefaultConfig()).Run([]byte(input))

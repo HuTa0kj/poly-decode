@@ -41,6 +41,9 @@ type GraphEdge struct {
 	From    int
 	To      int
 	Decoder string
+	// Confidence is the detection confidence recorded for this decode
+	// step, so alternative paths can be compared.
+	Confidence float64
 }
 
 // DecodeGraph is the result graph of a multi-path exploration. It is
@@ -49,6 +52,10 @@ type DecodeGraph struct {
 	Root  *GraphNode
 	Nodes []*GraphNode // index i holds the node with ID i+1
 	Edges []GraphEdge
+	// out caches the edges grouped by source node. It is built on
+	// first use, so callers must query it after the exploration is
+	// complete and not while appending edges.
+	out map[int][]GraphEdge
 }
 
 // Node returns the node with the given ID.
@@ -59,15 +66,17 @@ func (g *DecodeGraph) Node(id int) (*GraphNode, bool) {
 	return g.Nodes[id-1], true
 }
 
-// OutEdges returns the edges leaving the node with the given ID.
+// OutEdges returns the edges leaving the node with the given ID. The
+// adjacency is built once, so repeated calls from path rendering stay
+// cheap instead of scanning every edge.
 func (g *DecodeGraph) OutEdges(id int) []GraphEdge {
-	var out []GraphEdge
-	for _, e := range g.Edges {
-		if e.From == id {
-			out = append(out, e)
+	if g.out == nil {
+		g.out = make(map[int][]GraphEdge, len(g.Nodes))
+		for _, e := range g.Edges {
+			g.out[e.From] = append(g.out[e.From], e)
 		}
 	}
-	return out
+	return g.out[id]
 }
 
 // PathTo returns one shortest chain of edges from the root to the
@@ -110,22 +119,32 @@ func (g *DecodeGraph) PathTo(n *GraphNode) []GraphEdge {
 // AllPaths returns up to max decode chains from the root to the node,
 // each chain listing its edges from the root to the target. Parallel
 // edges between the same two nodes count as separate chains, because
-// they name different decoders. Chains come out in depth-first order,
-// so callers that want the shortest first must sort by edge count.
+// they name different decoders. Chains come out shortest first: the
+// enumeration deepens iteratively, so a caller can cap the result and
+// still keep the shortest chains. It returns nil when the node is
+// unreachable or is the root itself.
 func (g *DecodeGraph) AllPaths(n *GraphNode, max int) [][]GraphEdge {
-	if n == nil || g.Root == nil || max <= 0 {
+	if n == nil || g.Root == nil || max <= 0 || n.ID == g.Root.ID {
 		return nil
 	}
 	var out [][]GraphEdge
-	var path []GraphEdge
 	visited := map[int]bool{g.Root.ID: true}
-	var walk func(id int)
-	walk = func(id int) {
+	var path []GraphEdge
+	// walkDepth collects the paths whose length is exactly limit; a
+	// shorter hit at the target was already collected in an earlier
+	// round.
+	var walkDepth func(id, limit int)
+	walkDepth = func(id, limit int) {
 		if len(out) >= max {
 			return
 		}
 		if id == n.ID {
-			out = append(out, append([]GraphEdge(nil), path...))
+			if len(path) == limit {
+				out = append(out, append([]GraphEdge(nil), path...))
+			}
+			return
+		}
+		if len(path) >= limit {
 			return
 		}
 		for _, e := range g.OutEdges(id) {
@@ -134,12 +153,18 @@ func (g *DecodeGraph) AllPaths(n *GraphNode, max int) [][]GraphEdge {
 			}
 			visited[e.To] = true
 			path = append(path, e)
-			walk(e.To)
+			walkDepth(e.To, limit)
 			path = path[:len(path)-1]
 			visited[e.To] = false
+			if len(out) >= max {
+				return
+			}
 		}
 	}
-	walk(g.Root.ID)
+	// A simple path cannot have more edges than the graph has nodes.
+	for limit := 1; limit < len(g.Nodes) && len(out) < max; limit++ {
+		walkDepth(g.Root.ID, limit)
+	}
 	return out
 }
 
@@ -217,6 +242,7 @@ func (ge *GraphEngine) Run(input []byte) (*GraphResult, error) {
 		byContent: map[string]*GraphNode{root.OutputHash: root},
 		executed:  map[string]bool{},
 		queue:     []*GraphNode{root},
+		out:       map[int][]GraphEdge{},
 	}
 	st.run()
 	return res, nil
@@ -230,6 +256,10 @@ type graphState struct {
 	queue       []*GraphNode
 	head        int
 	totalOutput int
+	// out mirrors the edges grouped by source node. The graph's own
+	// adjacency is built lazily after the run; during the run edges
+	// keep arriving, so cycle checks use this incremental view.
+	out map[int][]GraphEdge
 }
 
 // run expands the queued nodes breadth-first. The budget checks run
@@ -319,7 +349,7 @@ func (st *graphState) expand(node *GraphNode) {
 				st.note(node, "decode via %s repeats node %d content; cycle prevented", cand.Encoding, existing.ID)
 				continue
 			}
-			st.res.Graph.Edges = append(st.res.Graph.Edges, GraphEdge{From: node.ID, To: existing.ID, Decoder: cand.Encoding})
+			st.addEdge(GraphEdge{From: node.ID, To: existing.ID, Decoder: cand.Encoding, Confidence: cand.Confidence})
 			st.trace(node, "edge-shared", cand.Encoding, cand.Confidence, fmt.Sprintf("shared node %d", existing.ID))
 			continue
 		}
@@ -341,7 +371,7 @@ func (st *graphState) expand(node *GraphNode) {
 		st.res.Graph.Nodes = append(st.res.Graph.Nodes, child)
 		st.res.Nodes++
 		st.byContent[key] = child
-		st.res.Graph.Edges = append(st.res.Graph.Edges, GraphEdge{From: node.ID, To: child.ID, Decoder: cand.Encoding})
+		st.addEdge(GraphEdge{From: node.ID, To: child.ID, Decoder: cand.Encoding, Confidence: cand.Confidence})
 		st.trace(node, "edge", cand.Encoding, cand.Confidence, fmt.Sprintf("new node %d", child.ID))
 		st.queue = append(st.queue, child)
 	}
@@ -368,7 +398,7 @@ func (st *graphState) reaches(from, to int) bool {
 	for len(queue) > 0 {
 		id := queue[0]
 		queue = queue[1:]
-		for _, e := range st.res.Graph.OutEdges(id) {
+		for _, e := range st.out[id] {
 			if e.To == to {
 				return true
 			}
@@ -379,6 +409,13 @@ func (st *graphState) reaches(from, to int) bool {
 		}
 	}
 	return false
+}
+
+// addEdge records an edge in the graph and in the incremental
+// adjacency used by the cycle checks.
+func (st *graphState) addEdge(e GraphEdge) {
+	st.res.Graph.Edges = append(st.res.Graph.Edges, e)
+	st.out[e.From] = append(st.out[e.From], e)
 }
 
 // computeTerminals collects the nodes without outgoing edges.
