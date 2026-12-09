@@ -230,7 +230,10 @@ func (r *Runner) runAuto() error {
 				tr.Node, tr.Depth, tr.Kind, tr.Decoder, tr.Confidence, tr.Detail)
 		}
 	}
-	fmt.Println(display(res.Output()))
+	// The recovered content gets the same highlight as the graph
+	// listing: bold green on an interactive terminal, plain when
+	// piped, so redirected output stays clean.
+	fmt.Println(paint("\x1b[1;32m", display(res.Output()), stdoutIsTTY()))
 	return nil
 }
 

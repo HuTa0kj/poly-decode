@@ -51,7 +51,8 @@ polydecode -i '%2B' -t all
 # Detect mode: candidate encodings, confidence, evidence, and decoded content
 polydecode -i '%2527' -t detect
 
-# Auto decoding: the decoding chain goes to stderr, the final content to stdout
+# Auto decoding: the decoding chain goes to stderr, the final content to
+# stdout (bold green on an interactive terminal)
 polydecode -i '%2527' -t auto
 
 # Graph decoding: prints each deduplicated terminal result with its decode chains and content

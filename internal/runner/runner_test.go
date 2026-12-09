@@ -229,6 +229,10 @@ func TestRunAuto(t *testing.T) {
 	if out != "'\n" {
 		t.Errorf("output = %q, want final content %q", out, "'\n")
 	}
+	// Captured stdout is a pipe, so the highlight must stay off.
+	if strings.Contains(out, "\x1b") {
+		t.Errorf("piped auto output contains escape codes: %q", out)
+	}
 }
 
 func TestRunAutoNoProgress(t *testing.T) {
