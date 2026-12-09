@@ -3,7 +3,6 @@ package detector
 import (
 	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/HuTa0kj/poly-decode/decoder"
 )
@@ -19,8 +18,7 @@ func (d *HexDetector) Name() string { return "hex" }
 
 func (d *HexDetector) Detect(input []byte) Detection {
 	const enc = "hex"
-	s := strings.TrimSpace(string(input))
-	digits := countHexDigits(s)
+	digits := countHexDigits(input)
 	if digits < 6 {
 		return notMatched(enc)
 	}
@@ -71,8 +69,8 @@ func (d *HexEscapeDetector) Name() string { return "hex-escape" }
 
 func (d *HexEscapeDetector) Detect(input []byte) Detection {
 	const enc = "hex-escape"
-	seqs := hexEscapeRe.FindAllString(string(input), -1)
-	if len(seqs) == 0 {
+	count, frags := matchFragments(input, hexEscapeRe, 4)
+	if count == 0 {
 		return notMatched(enc)
 	}
 	r, ok := runDecode(&decoder.HexEscapeDecoder{}, input)
@@ -80,7 +78,7 @@ func (d *HexEscapeDetector) Detect(input []byte) Detection {
 		return notMatched(enc)
 	}
 	conf := 0.6
-	switch n := len(seqs); {
+	switch n := count; {
 	case n >= 3:
 		conf += 0.2
 	case n >= 2:
@@ -89,17 +87,16 @@ func (d *HexEscapeDetector) Detect(input []byte) Detection {
 	if textQuality(r.Output) >= 0.9 {
 		conf += 0.15
 	}
-	if hasDecoderNote(r, "malformed") {
+	if decoder.MetaInt(r.Metadata, "malformed_escapes") > 0 {
 		conf -= 0.1
 	}
-	ev := append(fragments(seqs, 4), fmt.Sprintf("%d \\xNN escapes", len(seqs)))
+	ev := append(frags, fmt.Sprintf("%d \\xNN escapes", count))
 	return matched(enc, conf, ev, r.Output)
 }
 
-func countHexDigits(s string) int {
+func countHexDigits(b []byte) int {
 	n := 0
-	for i := 0; i < len(s); i++ {
-		c := s[i]
+	for _, c := range b {
 		if c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' {
 			n++
 		}

@@ -70,7 +70,14 @@ func (d *UTF7Decoder) Decode(input []byte) Result {
 			i++ // absorb the "-"
 		}
 	}
-	r := decoded(input, output, nil)
+	meta := map[string]any{}
+	if invalid > 0 {
+		meta["ill_formed_sequences"] = invalid
+	}
+	if lone > 0 {
+		meta["lone_surrogates"] = lone
+	}
+	r := decoded(input, output, meta)
 	if invalid > 0 {
 		addNote(r.Metadata, "%d ill-formed shift sequences left as is", invalid)
 	}

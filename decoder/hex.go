@@ -99,7 +99,11 @@ func (d *HexEscapeDecoder) Decode(input []byte) Result {
 		output = append(output, hexValue(input[i+2])<<4|hexValue(input[i+3]))
 		i += 4
 	}
-	r := decoded(input, output, nil)
+	meta := map[string]any{}
+	if invalid > 0 {
+		meta["malformed_escapes"] = invalid
+	}
+	r := decoded(input, output, meta)
 	if invalid > 0 {
 		addNote(r.Metadata, "%d malformed \\x sequences left as is", invalid)
 	}

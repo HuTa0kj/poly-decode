@@ -7,7 +7,7 @@ package detector
 
 import (
 	"fmt"
-	"strings"
+	"regexp"
 	"unicode"
 	"unicode/utf8"
 
@@ -148,16 +148,29 @@ func runDecode(d decoder.Decoder, input []byte) (decoder.Result, bool) {
 	return r, r.Error == nil && r.Changed
 }
 
-// hasDecoderNote reports whether any soft warning recorded by the
-// decoder contains sub.
-func hasDecoderNote(r decoder.Result, sub string) bool {
-	notes, _ := r.Metadata["notes"].([]string)
-	for _, n := range notes {
-		if strings.Contains(n, sub) {
-			return true
+// matchFragments counts the matches of re in b and collects up to
+// limit distinct fragment strings for the evidence. It slices b in
+// place instead of materialising every match, so scanning a large
+// input stays cheap.
+func matchFragments(b []byte, re *regexp.Regexp, limit int) (int, []string) {
+	locs := re.FindAllIndex(b, -1)
+	if len(locs) == 0 {
+		return 0, nil
+	}
+	seen := make(map[string]bool, limit)
+	frags := make([]string, 0, limit)
+	for _, loc := range locs {
+		frag := string(b[loc[0]:loc[1]])
+		if seen[frag] {
+			continue
+		}
+		seen[frag] = true
+		frags = append(frags, frag)
+		if len(frags) >= limit {
+			break
 		}
 	}
-	return false
+	return len(locs), frags
 }
 
 // textQuality measures how text-like decoded bytes are. Valid UTF-8
@@ -203,21 +216,4 @@ func hasNonASCII(s string) bool {
 		}
 	}
 	return false
-}
-
-// fragments returns up to limit distinct, non-empty items.
-func fragments(items []string, limit int) []string {
-	seen := make(map[string]bool)
-	out := make([]string, 0, limit)
-	for _, it := range items {
-		if it == "" || seen[it] {
-			continue
-		}
-		seen[it] = true
-		out = append(out, it)
-		if len(out) >= limit {
-			break
-		}
-	}
-	return out
 }

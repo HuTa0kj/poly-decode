@@ -16,8 +16,8 @@ func (d *XMLDetector) Name() string { return "xml" }
 
 func (d *XMLDetector) Detect(input []byte) Detection {
 	const enc = "xml"
-	entities := entityRe.FindAllString(string(input), -1)
-	if len(entities) == 0 {
+	count, frags := matchFragments(input, entityRe, 4)
+	if count == 0 {
 		return notMatched(enc)
 	}
 	r, ok := runDecode(&decoder.XMLDecoder{}, input)
@@ -25,7 +25,7 @@ func (d *XMLDetector) Detect(input []byte) Detection {
 		return notMatched(enc)
 	}
 	conf := 0.55
-	switch n := len(entities); {
+	switch n := count; {
 	case n >= 3:
 		conf += 0.2
 	case n >= 2:
@@ -37,9 +37,9 @@ func (d *XMLDetector) Detect(input []byte) Detection {
 		conf += 0.1
 	}
 	var ev []string
-	ev = append(ev, fragments(entities, 4)...)
-	ev = append(ev, fmt.Sprintf("%d entities", len(entities)))
-	if hasDecoderNote(r, "unknown or ill-formed") {
+	ev = append(ev, frags...)
+	ev = append(ev, fmt.Sprintf("%d entities", count))
+	if decoder.MetaInt(r.Metadata, "unknown_entities") > 0 {
 		conf -= 0.2
 		ev = append(ev, "some entities are not valid XML (HTML-only?)")
 	}

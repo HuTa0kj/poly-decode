@@ -25,8 +25,8 @@ func (d *HTMLDetector) Name() string { return "html" }
 
 func (d *HTMLDetector) Detect(input []byte) Detection {
 	const enc = "html"
-	entities := entityRe.FindAllString(string(input), -1)
-	if len(entities) == 0 {
+	count, frags := matchFragments(input, entityRe, 4)
+	if count == 0 {
 		return notMatched(enc)
 	}
 	r, ok := runDecode(&decoder.HTMLDecoder{}, input)
@@ -34,7 +34,7 @@ func (d *HTMLDetector) Detect(input []byte) Detection {
 		return notMatched(enc)
 	}
 	conf := 0.55
-	switch n := len(entities); {
+	switch n := count; {
 	case n >= 3:
 		conf += 0.2
 	case n >= 2:
@@ -48,7 +48,7 @@ func (d *HTMLDetector) Detect(input []byte) Detection {
 	if textQuality(r.Output) >= 0.9 {
 		conf += 0.1
 	}
-	ev := append(fragments(entities, 4), fmt.Sprintf("%d entities", len(entities)))
+	ev := append(frags, fmt.Sprintf("%d entities", count))
 	return matched(enc, conf, ev, r.Output)
 }
 

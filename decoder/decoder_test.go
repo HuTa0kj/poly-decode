@@ -139,3 +139,31 @@ func hasNote(r decoder.Result, sub string) bool {
 	}
 	return false
 }
+
+// TestMetaIntCounters verifies the structured counters the detectors
+// read instead of matching note text: every soft warning has a
+// machine-readable counterpart.
+func TestMetaIntCounters(t *testing.T) {
+	cases := []struct {
+		d    decoder.Decoder
+		in   string
+		key  string
+		want int
+	}{
+		{&decoder.HexEscapeDecoder{}, "\\xzz\\xff\\xq", "malformed_escapes", 2},
+		{&decoder.OctalEscapeDecoder{}, "\\8\\9\\7", "malformed_escapes", 2},
+		{&decoder.UnicodeDecoder{}, "\\uZZZZ\\u0041\\u{41", "malformed_escapes", 2},
+		{&decoder.UnicodeDecoder{}, "\\uD800\\u{DC00}", "lone_surrogates", 2},
+		{&decoder.UTF7Decoder{}, "+AB-+AC-", "ill_formed_sequences", 2},
+		{&decoder.XMLDecoder{}, "&nbsp;&nbsp;", "unknown_entities", 2},
+	}
+	for _, c := range cases {
+		r := c.d.Decode([]byte(c.in))
+		if got := decoder.MetaInt(r.Metadata, c.key); got != c.want {
+			t.Errorf("%s(%q): %s = %d, want %d", c.d.Name(), c.in, c.key, got, c.want)
+		}
+	}
+	if got := decoder.MetaInt(map[string]any{"x": "3"}, "x"); got != 0 {
+		t.Errorf("non-int metadata read as %d, want 0", got)
+	}
+}

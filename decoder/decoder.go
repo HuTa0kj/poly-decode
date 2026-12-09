@@ -11,6 +11,7 @@ package decoder
 import (
 	"bytes"
 	"fmt"
+	"sync"
 	"unicode/utf8"
 )
 
@@ -67,6 +68,18 @@ func addNote(meta map[string]any, format string, args ...any) {
 	meta["notes"] = notes
 }
 
+// MetaInt reads an integer counter from a result's metadata. Decoders
+// record structured counters under fixed keys — "malformed_escapes",
+// "lone_surrogates", "ill_formed_sequences" and "unknown_entities" —
+// so that callers can react to them without matching note text.
+// Absent keys and other types read as zero.
+func MetaInt(meta map[string]any, key string) int {
+	if v, ok := meta[key].(int); ok {
+		return v
+	}
+	return 0
+}
+
 // Registry holds decoder instances by name.
 type Registry struct {
 	items  []Decoder
@@ -116,22 +129,32 @@ func (r *Registry) All() []Decoder {
 }
 
 // Default returns a registry preloaded with all built-in decoders.
+// The registry is built once and shared between callers; it must be
+// treated as read-only, since registering into it would affect every
+// user of the default set.
 func Default() *Registry {
-	r := NewRegistry()
-	for _, d := range []Decoder{
-		&URLQueryDecoder{},
-		&URLPathDecoder{},
-		&UnicodeDecoder{},
-		&HTMLDecoder{},
-		&XMLDecoder{},
-		&HexDecoder{},
-		&HexEscapeDecoder{},
-		&OctalDecoder{},
-		&OctalEscapeDecoder{},
-		&Base64Decoder{},
-		&UTF7Decoder{},
-	} {
-		r.MustRegister(d)
-	}
-	return r
+	defaultOnce.Do(func() {
+		defaultRegistry = NewRegistry()
+		for _, d := range []Decoder{
+			&URLQueryDecoder{},
+			&URLPathDecoder{},
+			&UnicodeDecoder{},
+			&HTMLDecoder{},
+			&XMLDecoder{},
+			&HexDecoder{},
+			&HexEscapeDecoder{},
+			&OctalDecoder{},
+			&OctalEscapeDecoder{},
+			&Base64Decoder{},
+			&UTF7Decoder{},
+		} {
+			defaultRegistry.MustRegister(d)
+		}
+	})
+	return defaultRegistry
 }
+
+var (
+	defaultOnce     sync.Once
+	defaultRegistry *Registry
+)

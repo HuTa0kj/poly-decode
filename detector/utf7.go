@@ -21,8 +21,8 @@ func (d *UTF7Detector) Name() string { return "utf7" }
 
 func (d *UTF7Detector) Detect(input []byte) Detection {
 	const enc = "utf7"
-	runs := utf7RunRe.FindAllString(string(input), -1)
-	if len(runs) < 2 {
+	count, frags := matchFragments(input, utf7RunRe, 4)
+	if count < 2 {
 		return notMatched(enc)
 	}
 	r, ok := runDecode(&decoder.UTF7Decoder{}, input)
@@ -30,7 +30,7 @@ func (d *UTF7Detector) Detect(input []byte) Detection {
 		return notMatched(enc)
 	}
 	conf := 0.5
-	if len(runs) >= 3 {
+	if count >= 3 {
 		conf += 0.25
 	} else {
 		conf += 0.1
@@ -39,12 +39,12 @@ func (d *UTF7Detector) Detect(input []byte) Detection {
 	if nonASCII {
 		conf += 0.15
 	}
-	if hasDecoderNote(r, "ill-formed") {
+	if decoder.MetaInt(r.Metadata, "ill_formed_sequences") > 0 {
 		conf -= 0.1
 	}
 	var ev []string
-	ev = append(ev, fragments(runs, 4)...)
-	ev = append(ev, fmt.Sprintf("%d shift sequences", len(runs)))
+	ev = append(ev, frags...)
+	ev = append(ev, fmt.Sprintf("%d shift sequences", count))
 	if nonASCII {
 		ev = append(ev, "decodes to non-ASCII text")
 	}

@@ -21,8 +21,8 @@ func (d *UnicodeDetector) Name() string { return "unicode" }
 
 func (d *UnicodeDetector) Detect(input []byte) Detection {
 	const enc = "unicode"
-	seqs := unicodeEscapeRe.FindAllString(string(input), -1)
-	if len(seqs) == 0 {
+	count, frags := matchFragments(input, unicodeEscapeRe, 4)
+	if count == 0 {
 		return notMatched(enc)
 	}
 	r, ok := runDecode(&decoder.UnicodeDecoder{}, input)
@@ -30,7 +30,7 @@ func (d *UnicodeDetector) Detect(input []byte) Detection {
 		return notMatched(enc)
 	}
 	conf := 0.45
-	switch n := len(seqs); {
+	switch n := count; {
 	case n >= 8:
 		conf += 0.35
 	case n >= 3:
@@ -44,12 +44,12 @@ func (d *UnicodeDetector) Detect(input []byte) Detection {
 	if textQuality(r.Output) >= 0.9 {
 		conf += 0.05
 	}
-	if hasDecoderNote(r, "malformed") {
+	if decoder.MetaInt(r.Metadata, "malformed_escapes") > 0 {
 		conf -= 0.1
 	}
-	if hasDecoderNote(r, "lone surrogates") {
+	if decoder.MetaInt(r.Metadata, "lone_surrogates") > 0 {
 		conf -= 0.1
 	}
-	ev := append(fragments(seqs, 4), fmt.Sprintf("%d unicode escapes", len(seqs)))
+	ev := append(frags, fmt.Sprintf("%d unicode escapes", count))
 	return matched(enc, conf, ev, r.Output)
 }

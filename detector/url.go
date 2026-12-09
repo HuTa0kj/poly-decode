@@ -1,9 +1,9 @@
 package detector
 
 import (
+	"bytes"
 	"fmt"
 	"regexp"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/HuTa0kj/poly-decode/decoder"
@@ -22,19 +22,19 @@ func (d *URLQueryDetector) Name() string { return "url-query" }
 
 func (d *URLQueryDetector) Detect(input []byte) Detection {
 	const enc = "url-query"
-	escapes := urlEscapeRe.FindAllString(string(input), -1)
-	if len(escapes) == 0 {
+	count, frags := matchFragments(input, urlEscapeRe, 4)
+	if count == 0 {
 		return notMatched(enc)
 	}
 	r := (&decoder.URLQueryDecoder{}).Decode(input)
 	if r.Error != nil || !r.Changed {
 		return notMatched(enc)
 	}
-	conf := urlConfidence(len(escapes), len(input), r)
+	conf := urlConfidence(count, len(input), r)
 	var ev []string
-	ev = append(ev, fragments(escapes, 4)...)
-	ev = append(ev, fmt.Sprintf("%d percent escapes", len(escapes)))
-	if strings.Contains(string(input), "+") {
+	ev = append(ev, frags...)
+	ev = append(ev, fmt.Sprintf("%d percent escapes", count))
+	if bytes.IndexByte(input, '+') >= 0 {
 		ev = append(ev, "'+' would decode to a space")
 	}
 	return matched(enc, conf, ev, r.Output)
@@ -48,16 +48,16 @@ func (d *URLPathDetector) Name() string { return "url-path" }
 
 func (d *URLPathDetector) Detect(input []byte) Detection {
 	const enc = "url-path"
-	escapes := urlEscapeRe.FindAllString(string(input), -1)
-	if len(escapes) == 0 {
+	count, frags := matchFragments(input, urlEscapeRe, 4)
+	if count == 0 {
 		return notMatched(enc)
 	}
 	r := (&decoder.URLPathDecoder{}).Decode(input)
 	if r.Error != nil || !r.Changed {
 		return notMatched(enc)
 	}
-	conf := urlConfidence(len(escapes), len(input), r)
-	ev := append(fragments(escapes, 4), fmt.Sprintf("%d percent escapes", len(escapes)))
+	conf := urlConfidence(count, len(input), r)
+	ev := append(frags, fmt.Sprintf("%d percent escapes", count))
 	return matched(enc, conf, ev, r.Output)
 }
 

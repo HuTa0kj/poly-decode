@@ -39,7 +39,11 @@ func (d *XMLDecoder) Decode(input []byte) Result {
 			i++
 		}
 	}
-	r := decoded(input, output, nil)
+	meta := map[string]any{}
+	if unknown > 0 {
+		meta["unknown_entities"] = unknown
+	}
+	r := decoded(input, output, meta)
 	if unknown > 0 {
 		addNote(r.Metadata, "%d unknown or ill-formed entities left as is", unknown)
 	}

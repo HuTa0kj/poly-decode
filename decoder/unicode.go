@@ -60,7 +60,14 @@ func (d *UnicodeDecoder) Decode(input []byte) Result {
 			output = utf8.AppendRune(output, cp)
 		}
 	}
-	r := decoded(input, output, nil)
+	meta := map[string]any{}
+	if invalid > 0 {
+		meta["malformed_escapes"] = invalid
+	}
+	if lone > 0 {
+		meta["lone_surrogates"] = lone
+	}
+	r := decoded(input, output, meta)
 	if invalid > 0 {
 		addNote(r.Metadata, "%d malformed \\u sequences left as is", invalid)
 	}

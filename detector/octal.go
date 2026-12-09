@@ -3,7 +3,6 @@ package detector
 import (
 	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/HuTa0kj/poly-decode/decoder"
 )
@@ -18,8 +17,7 @@ func (d *OctalDetector) Name() string { return "octal" }
 
 func (d *OctalDetector) Detect(input []byte) Detection {
 	const enc = "octal"
-	s := strings.TrimSpace(string(input))
-	digits := countOctalDigits(s)
+	digits := countOctalDigits(input)
 	if digits < 6 {
 		return notMatched(enc)
 	}
@@ -60,8 +58,8 @@ func (d *OctalEscapeDetector) Name() string { return "octal-escape" }
 
 func (d *OctalEscapeDetector) Detect(input []byte) Detection {
 	const enc = "octal-escape"
-	seqs := octalEscapeRe.FindAllString(string(input), -1)
-	if len(seqs) < 2 {
+	count, frags := matchFragments(input, octalEscapeRe, 4)
+	if count < 2 {
 		return notMatched(enc)
 	}
 	r, ok := runDecode(&decoder.OctalEscapeDecoder{}, input)
@@ -69,7 +67,7 @@ func (d *OctalEscapeDetector) Detect(input []byte) Detection {
 		return notMatched(enc)
 	}
 	conf := 0.6
-	if len(seqs) >= 3 {
+	if count >= 3 {
 		conf += 0.2
 	} else {
 		conf += 0.1
@@ -77,17 +75,17 @@ func (d *OctalEscapeDetector) Detect(input []byte) Detection {
 	if textQuality(r.Output) >= 0.9 {
 		conf += 0.15
 	}
-	if hasDecoderNote(r, "malformed") {
+	if decoder.MetaInt(r.Metadata, "malformed_escapes") > 0 {
 		conf -= 0.1
 	}
-	ev := append(fragments(seqs, 4), fmt.Sprintf("%d octal escapes", len(seqs)))
+	ev := append(frags, fmt.Sprintf("%d octal escapes", count))
 	return matched(enc, conf, ev, r.Output)
 }
 
-func countOctalDigits(s string) int {
+func countOctalDigits(b []byte) int {
 	n := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] >= '0' && s[i] <= '7' {
+	for _, c := range b {
+		if c >= '0' && c <= '7' {
 			n++
 		}
 	}

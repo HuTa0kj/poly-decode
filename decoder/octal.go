@@ -74,7 +74,11 @@ func (d *OctalEscapeDecoder) Decode(input []byte) Result {
 		output = append(output, byte(octalValue(string(input[i+1:i+1+n]))))
 		i += 1 + n
 	}
-	r := decoded(input, output, nil)
+	meta := map[string]any{}
+	if invalid > 0 {
+		meta["malformed_escapes"] = invalid
+	}
+	r := decoded(input, output, meta)
 	if invalid > 0 {
 		addNote(r.Metadata, "%d malformed escapes left as is", invalid)
 	}
