@@ -51,7 +51,7 @@ polydecode -i '%2B' -t all
 # 检测模式，输出候选编码、置信度、证据与解码内容
 polydecode -i '%2527' -t detect
 
-# 自动还原，还原链输出到标准错误，最终内容输出到标准输出（终端直连时加粗绿色标出）
+# 自动还原，还原链输出到标准错误，最终内容输出到标准输出
 polydecode -i '%2527' -t auto
 
 # 多路径还原，输出每个去重终止结果的全部解码链与内容
@@ -79,7 +79,7 @@ polydecode -t graph -i ./examples/payload.txt
 /_/    \____/_/\__, /_____/\___/\___/\____/\__,_/\___/
               /____/                                       
 
-1. [6 layers] hex · 0.70 → hex · 0.70 → hex · 0.70 → hex · 0.70 → base64 · 0.60 → unicode · 0.85
+1. [6 layers] hex → hex → hex → hex → base64 → unicode
    Congratulations on deciphering this text.
 [INF] [2026-12-03 11:28:03] graph: 7 nodes, 6 edges, 1 distinct outputs
 [INF] [2026-12-03 11:28:03] decode took 0.0001s
@@ -112,9 +112,9 @@ ABCDEF
 `graph` 保留另一条路径，输出两个终止结果：
 
 ```text
-1. [1 layer] hex · 0.70
+1. [1 layer] hex
    ABCDEF
-2. [1 layer] octal · 0.65
+2. [1 layer] octal
    !"#$%&
 ```
 
@@ -122,8 +122,8 @@ ABCDEF
 
 ```text
 414243444546  (input)
-├── hex · 0.70 → ABCDEF
-└── octal · 0.65 → !"#$%&
+├── hex → ABCDEF
+└── octal → !"#$%&
 ```
 
 同一输入、两条解码路径：`auto` 默默选定了其中一条，`graph` 把两条都保留并展示。只看单链结果，第二种读法就被完全隐藏了。
@@ -181,10 +181,10 @@ polydecode -t graph -i examples/web-payload.txt
 ```
 
 ```text
-1. [2 layers, 4 paths] url-query · 0.65 → url-query · 0.65
-   alt: url-query · 0.65 → url-path · 0.65
-   alt: url-path · 0.65 → url-query · 0.65
-   alt: url-path · 0.65 → url-path · 0.65
+1. [2 layers, 4 paths] url-query → url-query
+   alt: url-query → url-path
+   alt: url-path → url-query
+   alt: url-path → url-path
    GET /product?id=1' UNION SELECT username, password FROM users-- HTTP/1.1
 ```
 
@@ -193,8 +193,8 @@ polydecode -t graph -i examples/web-payload.txt
 | 编码 | 解码器 | 形式与说明 |
 | --- | --- | --- |
 | URL 百分号编码 | url-query、url-path | query 模式把 + 解为空格，path 模式保留 + |
-| Unicode 转义 | unicode | JSON 与 JavaScript 风格 \uXXXX 及 ES6 \u{...}，含代理对合并 |
-| HTML 实体 | html | 命名实体与数字引用，按 HTML5 规则，数字引用可省略分号 |
+| Unicode 转义 | unicode | JSON 与 JavaScript 风格 \uXXXX，含代理对合并 |
+| HTML 实体 | html | 命名实体与数字引用，按 HTML5 规则 |
 | XML 实体 | xml | 五个预定义实体与数字引用，严格校验分号与小写 x |
 | HEX | hex、hex-escape | 连续十六进制字节串（可带 0x 前缀与分隔符）与 \xNN 转义 |
 | 八进制 | octal、octal-escape | 连续八进制数字串（按 C 词法规则分组）与 \NNN 转义 |
@@ -256,19 +256,19 @@ flowchart TD
     N4 -->|"url-path · 0.95"| N5
 ```
 
-graph 模式逐组列出到达每种终止内容的全部解码链——最短在前，其余以 alt 行列出，每组封顶 8 条，链上每步的解码器后标注该步的置信度，恢复出的内容在终端直连时以加粗绿色标出；JSON 输出携带相同 paths 字段并以 paths_truncated 标记截断，另有 graph 字段给出完整探索图（节点带内容哈希与停止原因，边带解码器与置信度），便于程序化渲染。--tree 把探索过程画成一棵树：每行一步解码及该步置信度（终端直连时解码器名着色、括注信息暗淡），节点只展开一次，收敛点以 (= 节点号) 引用，叶子标注停止原因（loop、max-depth）。上面的载荷实际输出：
+graph 模式逐组列出到达每种终止内容的全部解码链——最短在前，其余以 alt 行列出，每组封顶 8 条，恢复出的内容在终端直连时以加粗绿色标出；JSON 输出携带相同 paths 字段并以 paths_truncated 标记截断。--tree 把探索过程画成一棵树：每行一步解码（终端直连时解码器名着色、括注信息暗淡），节点只展开一次，收敛点以 (= 节点号) 引用，叶子标注停止原因（loop、max-depth）。上面的载荷实际输出：
 
 ```
 SlRJMU1qYz0=  (input)
-└── base64 · 0.85 → JTI1Mjc=
-    └── base64 · 0.85 → %2527
-        ├── url-query · 0.80 → %27
-        │   ├── url-query · 0.95 → '
-        │   └── url-path · 0.95 → '  (= 5)
-        └── url-path · 0.80 → %27  (= 4)
+└── base64 → JTI1Mjc=
+    └── base64 → %2527
+        ├── url-query → %27
+        │   ├── url-query → '
+        │   └── url-path → '  (= 5)
+        └── url-path → %27  (= 4)
 ```
 
-上面的解码链列表就是 graph 模式的默认视图；JSON 输出携带相同的 paths 字段和完整的 graph 结构，便于脚本处理。
+上面的解码链列表就是 graph 模式的默认视图；JSON 输出携带相同的 paths 字段，便于脚本处理。
 
 ## 作为库使用
 

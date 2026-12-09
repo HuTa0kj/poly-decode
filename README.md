@@ -51,8 +51,7 @@ polydecode -i '%2B' -t all
 # Detect mode: candidate encodings, confidence, evidence, and decoded content
 polydecode -i '%2527' -t detect
 
-# Auto decoding: the decoding chain goes to stderr, the final content to
-# stdout (bold green on an interactive terminal)
+# Auto decoding: the decoding chain goes to stderr, the final content to stdout
 polydecode -i '%2527' -t auto
 
 # Graph decoding: prints each deduplicated terminal result with its decode chains and content
@@ -80,7 +79,7 @@ polydecode -t graph -i ./examples/payload.txt
 /_/    \____/_/\__, /_____/\___/\___/\____/\__,_/\___/
               /____/                                       
 
-1. [6 layers] hex · 0.70 → hex · 0.70 → hex · 0.70 → hex · 0.70 → base64 · 0.60 → unicode · 0.85
+1. [6 layers] hex → hex → hex → hex → base64 → unicode
    Congratulations on deciphering this text.
 [INF] [2026-12-03 11:28:03] graph: 7 nodes, 6 edges, 1 distinct outputs
 [INF] [2026-12-03 11:28:03] decode took 0.0001s
@@ -113,9 +112,9 @@ ABCDEF
 `graph` keeps the alternative path and reports both terminals:
 
 ```text
-1. [1 layer] hex · 0.70
+1. [1 layer] hex
    ABCDEF
-2. [1 layer] octal · 0.65
+2. [1 layer] octal
    !"#$%&
 ```
 
@@ -123,8 +122,8 @@ ABCDEF
 
 ```text
 414243444546  (input)
-├── hex · 0.70 → ABCDEF
-└── octal · 0.65 → !"#$%&
+├── hex → ABCDEF
+└── octal → !"#$%&
 ```
 
 Same input, two decode paths: `auto` silently commits to one, `graph` preserves and displays both. A single-chain result would have hidden the second reading entirely.
@@ -182,10 +181,10 @@ polydecode -t graph -i examples/web-payload.txt
 ```
 
 ```text
-1. [2 layers, 4 paths] url-query · 0.65 → url-query · 0.65
-   alt: url-query · 0.65 → url-path · 0.65
-   alt: url-path · 0.65 → url-query · 0.65
-   alt: url-path · 0.65 → url-path · 0.65
+1. [2 layers, 4 paths] url-query → url-query
+   alt: url-query → url-path
+   alt: url-path → url-query
+   alt: url-path → url-path
    GET /product?id=1' UNION SELECT username, password FROM users-- HTTP/1.1
 ```
 
@@ -194,8 +193,8 @@ polydecode -t graph -i examples/web-payload.txt
 | Encoding | Decoders | Form and notes |
 | --- | --- | --- |
 | URL percent-encoding | url-query, url-path | query mode decodes + as a space, path mode keeps + as-is |
-| Unicode escapes | unicode | JSON and JavaScript style \uXXXX plus ES6 \u{...}, including surrogate pair joining |
-| HTML entities | html | named entities and numeric references, per HTML5 rules, numeric references optionally without a semicolon |
+| Unicode escapes | unicode | JSON and JavaScript style \uXXXX, including surrogate pair joining |
+| HTML entities | html | named entities and numeric references, per HTML5 rules |
 | XML entities | xml | the five predefined entities and numeric references, with strict semicolon and lowercase x validation |
 | HEX | hex, hex-escape | contiguous hex byte strings (optional 0x prefix and separators) and \xNN escapes |
 | Octal | octal, octal-escape | contiguous octal digit strings (grouped by C lexing rules) and \NNN escapes |
@@ -257,19 +256,19 @@ flowchart TD
     N4 -->|"url-path · 0.95"| N5
 ```
 
-Graph mode lists every decode chain that reaches each distinct terminal content — shortest first, the rest as alt lines, capped at 8 paths per output, each decoder followed by the confidence of its step, with the recovered content highlighted on an interactive terminal. JSON carries the same paths plus a paths_truncated flag, and a graph field with the full exploration graph (nodes with content hashes and stop reasons, edges with decoder and confidence) for programmatic rendering. --tree draws the exploration as a tree instead: one line per decode step and its confidence (decoder names colored and markers dimmed on an interactive terminal), nodes expanded once with (= N) references for convergence points, leaves marked with the stop reason (loop, max-depth). The payload above prints as:
+Graph mode lists every decode chain that reaches each distinct terminal content — shortest first, the rest as alt lines, capped at 8 paths per output, with the recovered content highlighted on an interactive terminal. JSON carries the same paths plus a paths_truncated flag. --tree draws the exploration as a tree instead: one line per decode step (decoder names colored and markers dimmed on an interactive terminal), nodes expanded once with (= N) references for convergence points, leaves marked with the stop reason (loop, max-depth). The payload above prints as:
 
 ```
 SlRJMU1qYz0=  (input)
-└── base64 · 0.85 → JTI1Mjc=
-    └── base64 · 0.85 → %2527
-        ├── url-query · 0.80 → %27
-        │   ├── url-query · 0.95 → '
-        │   └── url-path · 0.95 → '  (= 5)
-        └── url-path · 0.80 → %27  (= 4)
+└── base64 → JTI1Mjc=
+    └── base64 → %2527
+        ├── url-query → %27
+        │   ├── url-query → '
+        │   └── url-path → '  (= 5)
+        └── url-path → %27  (= 4)
 ```
 
-The chain listing above is the default graph view; JSON carries the same paths plus the full graph structure for scripting.
+The chain listing above is the default graph view; JSON carries the same paths for scripting.
 
 ## Use as a Library
 
