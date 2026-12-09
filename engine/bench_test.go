@@ -46,6 +46,6 @@ func benchRun(b *testing.B, input []byte, graph bool) {
 }
 
 func BenchmarkSinglePathBase64(b *testing.B) { benchRun(b, benchBase64Input, false) }
-func BenchmarkGraphBase64(b *testing.B)     { benchRun(b, benchBase64Input, true) }
-func BenchmarkSinglePathURL(b *testing.B)   { benchRun(b, benchURLInput, false) }
-func BenchmarkGraphURL(b *testing.B)        { benchRun(b, benchURLInput, true) }
+func BenchmarkGraphBase64(b *testing.B)      { benchRun(b, benchBase64Input, true) }
+func BenchmarkSinglePathURL(b *testing.B)    { benchRun(b, benchURLInput, false) }
+func BenchmarkGraphURL(b *testing.B)         { benchRun(b, benchURLInput, true) }
