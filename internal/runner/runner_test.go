@@ -213,12 +213,12 @@ func TestRunGraph(t *testing.T) {
 			t.Errorf("Run: %v", err)
 		}
 	})
-	if !strings.Contains(out, "[2 layers, 4 paths] url-query → url-query") {
+	if !strings.Contains(out, "[2 layers, 4 paths] url-query · 0.80 → url-query · 0.95") {
 		t.Errorf("output = %q, want the shortest chain with the path count", out)
 	}
-	if !strings.Contains(out, "alt: url-query → url-path") ||
-		!strings.Contains(out, "alt: url-path → url-query") ||
-		!strings.Contains(out, "alt: url-path → url-path") {
+	if !strings.Contains(out, "alt: url-query · 0.80 → url-path · 0.95") ||
+		!strings.Contains(out, "alt: url-path · 0.80 → url-query · 0.95") ||
+		!strings.Contains(out, "alt: url-path · 0.80 → url-path · 0.95") {
 		t.Errorf("output = %q, want the three alternate chains", out)
 	}
 	if strings.Contains(out, "paths capped") {
@@ -239,10 +239,10 @@ func TestRunGraphTree(t *testing.T) {
 	})
 	for _, want := range []string{
 		"%2527  (input)",
-		"├── url-query → %27",
-		"│   ├── url-query → '",
-		"│   └── url-path → '  (= 3)",
-		"└── url-path → %27  (= 2)",
+		"├── url-query · 0.80 → %27",
+		"│   ├── url-query · 0.95 → '",
+		"│   └── url-path · 0.95 → '  (= 3)",
+		"└── url-path · 0.80 → %27  (= 2)",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output %q misses the tree line %q", out, want)
@@ -420,6 +420,28 @@ func TestRunJSONGraph(t *testing.T) {
 	}
 	if _, ok := res["nodes"].(float64); !ok {
 		t.Errorf("nodes missing: %v", res)
+	}
+	// The full graph rides along for programmatic rendering: nodes
+	// with identity and depth, edges with decoder and confidence.
+	graph, ok := res["graph"].(map[string]any)
+	if !ok {
+		t.Fatalf("graph missing: %v", res)
+	}
+	nodes, ok := graph["nodes"].([]any)
+	if !ok || len(nodes) != 3 {
+		t.Fatalf("graph nodes = %v, want the root, shared and terminal nodes", graph["nodes"])
+	}
+	root := nodes[0].(map[string]any)
+	if root["id"].(float64) != 1 || root["hash"] == "" || root["decoder"] != nil {
+		t.Errorf("root node = %v, want id 1, a content hash and no decoder", root)
+	}
+	edges, ok := graph["edges"].([]any)
+	if !ok || len(edges) != 4 {
+		t.Fatalf("graph edges = %v, want the four url combinations", graph["edges"])
+	}
+	edge := edges[0].(map[string]any)
+	if edge["from"].(float64) != 1 || edge["decoder"] != "url-query" || edge["confidence"].(float64) != 0.80 {
+		t.Errorf("first edge = %v, want 1 -> 2 via url-query at 0.80", edge)
 	}
 }
 

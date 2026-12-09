@@ -6,6 +6,8 @@ import (
 	"os"
 	"strconv"
 	"unicode/utf8"
+
+	"github.com/HuTa0kj/poly-decode/engine"
 )
 
 // The JSON payloads written with -j/--json. Every mode emits exactly
@@ -69,12 +71,64 @@ type jsonGraphChain struct {
 	PathsTruncated bool       `json:"paths_truncated,omitempty"`
 }
 
+// jsonGraphNode is one content node of the exploration graph. The
+// root has no decoder; Stop names the reason a node produced no
+// outgoing edges.
+type jsonGraphNode struct {
+	ID      int    `json:"id"`
+	Depth   int    `json:"depth"`
+	Decoder string `json:"decoder,omitempty"`
+	Hash    string `json:"hash"`
+	Stop    string `json:"stop,omitempty"`
+}
+
+// jsonGraphEdge is one decode step between two nodes, with the
+// confidence recorded for the step.
+type jsonGraphEdge struct {
+	From       int     `json:"from"`
+	To         int     `json:"to"`
+	Decoder    string  `json:"decoder"`
+	Confidence float64 `json:"confidence"`
+}
+
+// jsonGraphData is the full exploration graph, so tooling can render
+// or diff it instead of just reading chains.
+type jsonGraphData struct {
+	Nodes []jsonGraphNode `json:"nodes"`
+	Edges []jsonGraphEdge `json:"edges"`
+}
+
 // jsonGraphResult is the graph mode payload.
 type jsonGraphResult struct {
 	Chains  []jsonGraphChain `json:"chains"`
+	Graph   jsonGraphData    `json:"graph"`
 	Nodes   int              `json:"nodes"`
 	Edges   int              `json:"edges"`
 	Stopped string           `json:"stopped,omitempty"`
+}
+
+// jsonGraphOf flattens a result graph into its JSON form.
+func jsonGraphOf(res *engine.GraphResult) jsonGraphData {
+	nodes := make([]jsonGraphNode, 0, len(res.Graph.Nodes))
+	for _, n := range res.Graph.Nodes {
+		nodes = append(nodes, jsonGraphNode{
+			ID:      n.ID,
+			Depth:   n.Depth,
+			Decoder: n.Decoder,
+			Hash:    n.OutputHash,
+			Stop:    n.Stop,
+		})
+	}
+	edges := make([]jsonGraphEdge, 0, len(res.Graph.Edges))
+	for _, e := range res.Graph.Edges {
+		edges = append(edges, jsonGraphEdge{
+			From:       e.From,
+			To:         e.To,
+			Decoder:    e.Decoder,
+			Confidence: e.Confidence,
+		})
+	}
+	return jsonGraphData{Nodes: nodes, Edges: edges}
 }
 
 // writeJSON writes one JSON value to stdout. HTML escaping is off so

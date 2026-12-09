@@ -217,31 +217,47 @@ func (r *Runner) runAuto() error {
 // exactly instead of assumed at the boundary.
 const maxPaths = 8
 
+// chainView is one decode chain: the decoder names and, in parallel,
+// the confidence recorded for every step.
+type chainView struct {
+	names []string
+	confs []float64
+}
+
 // graphChains collects every decode chain that reaches the group's
-// terminal node, shortest first, capped at maxPaths. Parallel edges
-// between the same nodes are separate chains because they name
-// different decoders. The second return value reports truncation.
-func graphChains(g *engine.DecodeGraph, node *engine.GraphNode) ([][]string, bool) {
+// terminal node, capped at maxPaths. AllPaths enumerates shortest
+// first, so the cap keeps the shortest chains. Parallel edges between
+// the same nodes are separate chains because they name different
+// decoders. The second return value reports truncation.
+func graphChains(g *engine.DecodeGraph, node *engine.GraphNode) ([]chainView, bool) {
 	paths := g.AllPaths(node, maxPaths+1)
 	truncated := len(paths) > maxPaths
 	if truncated {
 		paths = paths[:maxPaths]
 	}
-	sort.SliceStable(paths, func(i, j int) bool {
-		return len(paths[i]) < len(paths[j])
-	})
-	chains := make([][]string, 0, len(paths))
+	chains := make([]chainView, 0, len(paths))
 	for _, p := range paths {
-		names := make([]string, 0, len(p))
+		c := chainView{names: make([]string, 0, len(p)), confs: make([]float64, 0, len(p))}
 		for _, e := range p {
-			names = append(names, e.Decoder)
+			c.names = append(c.names, e.Decoder)
+			c.confs = append(c.confs, e.Confidence)
 		}
-		chains = append(chains, names)
+		chains = append(chains, c)
 	}
 	if len(chains) == 0 {
-		chains = [][]string{{}}
+		chains = []chainView{{}}
 	}
 	return chains, truncated
+}
+
+// chainLine renders one chain for the listing: every decoder followed
+// by its confidence, e.g. "url-query · 0.80 → url-path · 0.95".
+func chainLine(c chainView) string {
+	parts := make([]string, 0, len(c.names))
+	for i, name := range c.names {
+		parts = append(parts, fmt.Sprintf("%s · %.2f", name, c.confs[i]))
+	}
+	return strings.Join(parts, " → ")
 }
 
 // runGraph explores the input with the multi-path engine and prints
@@ -259,7 +275,11 @@ func (r *Runner) runGraph() error {
 	if r.Options.JSON {
 		chains := make([]jsonGraphChain, 0, len(groups))
 		for _, group := range groups {
-			paths, truncated := graphChains(res.Graph, group[0])
+			views, truncated := graphChains(res.Graph, group[0])
+			paths := make([][]string, 0, len(views))
+			for _, v := range views {
+				paths = append(paths, v.names)
+			}
 			chains = append(chains, jsonGraphChain{
 				Paths:          paths,
 				PathsTruncated: truncated,
@@ -268,6 +288,7 @@ func (r *Runner) runGraph() error {
 		}
 		return writeJSON(jsonGraphResult{
 			Chains:  chains,
+			Graph:   jsonGraphOf(res),
 			Nodes:   res.Nodes,
 			Edges:   len(res.Graph.Edges),
 			Stopped: res.Stopped,
@@ -326,7 +347,8 @@ func renderTree(res *engine.GraphResult) {
 			if len(res.Graph.OutEdges(child.ID)) == 0 {
 				limit = maxTreeLeaf
 			}
-			line := fmt.Sprintf("%s%s%s → %s", prefix, branch, dec(e.Decoder), flatten(child.Output, limit))
+			line := fmt.Sprintf("%s%s%s%s → %s", prefix, branch, dec(e.Decoder),
+				dim(fmt.Sprintf(" · %.2f", e.Confidence)), flatten(child.Output, limit))
 			if expanded[child.ID] {
 				fmt.Printf("%s%s\n", line, dim(fmt.Sprintf("  (= %d)", child.ID)))
 				continue
@@ -401,28 +423,29 @@ func flatten(out []byte, limit int) string {
 
 // printGraphGroups writes the flat chain listing, the default graph
 // view: one numbered entry per distinct terminal output, shortest
-// chain first, the rest as alt lines. The recovered content is
-// highlighted on an interactive terminal. --tree selects the tree.
+// chain first, the rest as alt lines. Every decoder carries the
+// confidence of its step, and the recovered content is highlighted on
+// an interactive terminal. --tree selects the tree.
 func printGraphGroups(res *engine.GraphResult, groups [][]*engine.GraphNode) {
 	color := stdoutIsTTY()
 	for i, group := range groups {
-		paths, truncated := graphChains(res.Graph, group[0])
-		shortest := paths[0]
-		joined := strings.Join(shortest, " → ")
+		chains, truncated := graphChains(res.Graph, group[0])
+		shortest := chains[0]
+		joined := chainLine(shortest)
 		if joined == "" {
 			joined = "(no decode)"
 		}
 		unit := "layers"
-		if len(shortest) == 1 {
+		if len(shortest.names) == 1 {
 			unit = "layer"
 		}
-		label := fmt.Sprintf("[%d %s]", len(shortest), unit)
-		if len(paths) > 1 {
-			label = fmt.Sprintf("[%d %s, %d paths]", len(shortest), unit, len(paths))
+		label := fmt.Sprintf("[%d %s]", len(shortest.names), unit)
+		if len(chains) > 1 {
+			label = fmt.Sprintf("[%d %s, %d paths]", len(shortest.names), unit, len(chains))
 		}
 		fmt.Printf("%d. %s %s\n", i+1, label, joined)
-		for _, alt := range paths[1:] {
-			fmt.Printf("   alt: %s\n", strings.Join(alt, " → "))
+		for _, alt := range chains[1:] {
+			fmt.Printf("   alt: %s\n", chainLine(alt))
 		}
 		if truncated {
 			fmt.Printf("   (paths capped at %d)\n", maxPaths)
