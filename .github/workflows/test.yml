@@ -32,3 +32,13 @@ jobs:
 
       - name: Test
         run: go test -race -v ./...
+
+      # Short real fuzzing runs per target. The Test step above
+      # already exercises the seed corpus; this step explores new
+      # inputs. A crasher fails the job and is printed in the log,
+      # then gets committed under testdata/fuzz after reproduction.
+      - name: Fuzz
+        run: |
+          go test -fuzz=FuzzDecoders -fuzztime=30s ./decoder
+          go test -fuzz=FuzzDetectors -fuzztime=30s ./detector
+          go test -fuzz=FuzzEngineRun -fuzztime=30s ./engine
