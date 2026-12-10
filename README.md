@@ -24,6 +24,9 @@ DECODER:
 
 LIMIT:
    -l, -limit int  max decode depth for auto mode (default 12)
+   -max-input-size int  input size budget in bytes for auto and graph modes (default 1048576)
+   -max-nodes int  max decode nodes for auto and graph modes (default 256)
+   -max-total-output int  cumulative decode output budget in bytes for auto and graph modes (default 4194304)
 
 DEBUG:
    -d, -debug
@@ -301,8 +304,11 @@ func main() {
 	det := (&detector.Base64Detector{}).Detect([]byte("SGVsbG8="))
 	fmt.Println(det.Encoding, det.Matched, det.Confidence)
 
-	// Automatic layer-by-layer decoding, same as -t auto
-	out, _ := engine.New(engine.DefaultConfig()).Run([]byte("%2527"))
+	// Automatic layer-by-layer decoding, same as -t auto. Config
+	// fields are optional: only the budgets to adjust need to be set,
+	// the rest keep their defaults.
+	cfg := engine.Config{MaxDepth: 8, MaxNodes: 512}
+	out, _ := engine.New(cfg).Run([]byte("%2527"))
 	fmt.Println(out.Decoders(), string(out.Output()))
 
 	// Multi-path decoding, same as -t graph; every decode chain per

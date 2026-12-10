@@ -24,6 +24,9 @@ DECODER:
 
 LIMIT:
    -l, -limit int  max decode depth for auto mode (default 12)
+   -max-input-size int  input size budget in bytes for auto and graph modes (default 1048576)
+   -max-nodes int  max decode nodes for auto and graph modes (default 256)
+   -max-total-output int  cumulative decode output budget in bytes for auto and graph modes (default 4194304)
 
 DEBUG:
    -d, -debug
@@ -301,8 +304,9 @@ func main() {
 	det := (&detector.Base64Detector{}).Detect([]byte("SGVsbG8="))
 	fmt.Println(det.Encoding, det.Matched, det.Confidence)
 
-	// 自动逐层还原，对应 -t auto
-	out, _ := engine.New(engine.DefaultConfig()).Run([]byte("%2527"))
+	// 自动逐层还原，对应 -t auto。Config 字段可选：只写需要调整的预算，其余保持默认值
+	cfg := engine.Config{MaxDepth: 8, MaxNodes: 512}
+	out, _ := engine.New(cfg).Run([]byte("%2527"))
 	fmt.Println(out.Decoders(), string(out.Output()))
 
 	// 多路径还原，对应 -t graph，输出到每个去重终止内容的全部解码链，平行边计为不同链

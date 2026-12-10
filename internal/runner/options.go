@@ -7,6 +7,8 @@ import (
 	"github.com/projectdiscovery/goflags"
 	"github.com/projectdiscovery/gologger"
 	"github.com/projectdiscovery/gologger/levels"
+
+	"github.com/HuTa0kj/poly-decode/engine"
 )
 
 // Flag options
@@ -14,10 +16,16 @@ type Options struct {
 	Input   string
 	Decoder string
 	Limit   int
-	Debug   bool
-	JSON    bool
-	Tree    bool
-	Version bool
+	// Budget options for the auto and graph modes. ParseOptions
+	// pre-fills them with the engine defaults, so leaving the flags
+	// out keeps the hardcoded behavior.
+	MaxInputSize   int
+	MaxNodes       int
+	MaxTotalOutput int
+	Debug          bool
+	JSON           bool
+	Tree           bool
+	Version        bool
 }
 
 func ParseOptions() (*Options, error) {
@@ -33,8 +41,14 @@ func ParseOptions() (*Options, error) {
 		flagSet.StringVarP(&options.Decoder, "decoder", "t", "", "decoders to apply, comma separated, 'all', 'detect', 'auto' or 'graph'"),
 	)
 
+	// The budgets seed from the engine defaults, so the flag defaults
+	// and the package defaults never drift apart.
+	def := engine.DefaultConfig()
 	flagSet.CreateGroup("limit", "Limit",
-		flagSet.IntVarP(&options.Limit, "limit", "l", 12, "max decode depth for auto mode"),
+		flagSet.IntVarP(&options.Limit, "limit", "l", def.MaxDepth, "max decode depth for auto mode"),
+		flagSet.IntVar(&options.MaxInputSize, "max-input-size", def.MaxInputSize, "input size budget in bytes for auto and graph modes"),
+		flagSet.IntVar(&options.MaxNodes, "max-nodes", def.MaxNodes, "max decode nodes for auto and graph modes"),
+		flagSet.IntVar(&options.MaxTotalOutput, "max-total-output", def.MaxTotalOutput, "cumulative decode output budget in bytes for auto and graph modes"),
 	)
 
 	flagSet.CreateGroup("debug", "Debug",
@@ -101,7 +115,25 @@ func (o *Options) validateOptions() error {
 	if o.Limit <= 0 {
 		return fmt.Errorf("Limit must be greater than 0")
 	}
+	// ParseOptions pre-fills the budgets, so a non-positive value here
+	// is always an explicit flag value and rejected as one.
+	if o.MaxInputSize <= 0 || o.MaxNodes <= 0 || o.MaxTotalOutput <= 0 {
+		return fmt.Errorf("Budgets must be greater than 0: max-input-size, max-nodes, max-total-output")
+	}
 	return nil
+}
+
+// engineConfig returns the engine configuration for the run: the
+// engine defaults with the flag overrides applied. Budget fields left
+// at zero (an Options built without ParseOptions) fall back to the
+// engine defaults through engine normalization.
+func (o *Options) engineConfig() engine.Config {
+	cfg := engine.DefaultConfig()
+	cfg.MaxDepth = o.Limit
+	cfg.MaxInputSize = o.MaxInputSize
+	cfg.MaxNodes = o.MaxNodes
+	cfg.MaxTotalOutput = o.MaxTotalOutput
+	return cfg
 }
 
 // stdinIsTerminal reports whether stdin is attached to a terminal,

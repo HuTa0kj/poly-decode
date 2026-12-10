@@ -247,6 +247,59 @@ func TestRunAutoNoProgress(t *testing.T) {
 	}
 }
 
+func TestRunAutoMaxNodesBudget(t *testing.T) {
+	// A max-nodes budget of 2 allows only the root plus one decode
+	// layer; the chain then reports max-nodes as the stop reason.
+	r := newRunner(t, "%2527", "auto")
+	r.Options.JSON = true
+	r.Options.MaxNodes = 2
+	var res map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &res); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	path, _ := res["path"].([]any)
+	if len(path) != 2 {
+		t.Errorf("path = %d layers, want 2 (root plus one decode)", len(path))
+	}
+	if res["stopped"] != "max-nodes" {
+		t.Errorf("stopped = %v, want max-nodes", res["stopped"])
+	}
+	if res["output"] != "%27" {
+		t.Errorf("output = %v, want the single decoded layer", res["output"])
+	}
+}
+
+func TestRunAutoOutputBudget(t *testing.T) {
+	// A cumulative output budget of 3 bytes is consumed by the first
+	// decoded layer and exploration stops with output-budget.
+	r := newRunner(t, "%2527", "auto")
+	r.Options.JSON = true
+	r.Options.MaxTotalOutput = 3
+	var res map[string]any
+	if err := json.Unmarshal(captureJSON(t, r.Run), &res); err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	path, _ := res["path"].([]any)
+	if len(path) != 2 {
+		t.Errorf("path = %d layers, want 2 (root plus one decode)", len(path))
+	}
+	if res["stopped"] != "output-budget" {
+		t.Errorf("stopped = %v, want output-budget", res["stopped"])
+	}
+}
+
+func TestRunInputOverBudget(t *testing.T) {
+	// The input size budget rejects the payload before any decoding,
+	// in both engine modes.
+	for _, mode := range []string{"auto", "graph"} {
+		r := newRunner(t, "%2527", mode)
+		r.Options.MaxInputSize = 4
+		if err := r.Run(); err == nil {
+			t.Errorf("%s: expected error for input over the size budget", mode)
+		}
+	}
+}
+
 func TestRunGraph(t *testing.T) {
 	// The default graph view lists every chain per output: url-query
 	// and url-path decode each layer, so four chains reach the same

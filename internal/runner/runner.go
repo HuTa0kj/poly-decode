@@ -190,9 +190,7 @@ func (r *Runner) runDetection() error {
 // runAuto restores the input with the recursive engine. The decode
 // chain goes to stderr, the final decoded content to stdout.
 func (r *Runner) runAuto() error {
-	cfg := engine.DefaultConfig()
-	cfg.MaxDepth = r.Options.Limit
-	res, err := engine.New(cfg).Run(r.input)
+	res, err := engine.New(r.Options.engineConfig()).Run(r.input)
 	if err != nil {
 		return err
 	}
@@ -290,9 +288,7 @@ func chainLine(c chainView) string {
 // reaches it, shortest first. --tree draws the exploration as a tree
 // instead, and --json stays machine-readable either way.
 func (r *Runner) runGraph() error {
-	cfg := engine.DefaultConfig()
-	cfg.MaxDepth = r.Options.Limit
-	res, err := engine.NewGraph(cfg).Run(r.input)
+	res, err := engine.NewGraph(r.Options.engineConfig()).Run(r.input)
 	if err != nil {
 		return err
 	}

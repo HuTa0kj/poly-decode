@@ -20,6 +20,11 @@ import (
 
 // Config bounds an engine run. The defaults are initial research
 // values, meant to be tuned against real samples later.
+//
+// Every field is optional: a zero or negative limit falls back to the
+// value in DefaultConfig, so a partial Config such as
+// Config{MaxDepth: 5} keeps the other budgets at their defaults and
+// Config{} runs entirely on the defaults.
 type Config struct {
 	// MaxDepth limits how many decode layers may be chained.
 	MaxDepth int
