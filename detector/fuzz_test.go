@@ -20,6 +20,8 @@ var detectorSeeds = []string{
 	"150151", "\\u0068\\u0069", "\\u{68}\\u{69}",
 	"+ADw-script+AD4-", "+AGE-", "&amp;&lt;&gt;&#65;", "&#104;&#105;",
 	"&lt;&gt;&amp;", "%2%34%31", "\x68\x69", "========", "----",
+	"<!ENTITY a \"java.\"><x>&a;</x>", "<!DOCTYPE d [<!ENTITY a \"A\">]>&a;&a;",
+	"<!ENTITY x SYSTEM \"file:///etc/passwd\"><r>&x;</r>", "<!ENTITY % p \"P\">&p;",
 	"123456", "deadbeef", "helloworld", "AAAAAAAA", "\x00\x01\x02",
 }
 

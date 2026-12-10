@@ -147,6 +147,7 @@ func Default() *Registry {
 			&OctalEscapeDecoder{},
 			&Base64Decoder{},
 			&UTF7Decoder{},
+			&DTDEntityDecoder{},
 		} {
 			defaultRegistry.MustRegister(d)
 		}

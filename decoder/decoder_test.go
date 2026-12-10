@@ -15,6 +15,7 @@ func TestDefaultRegistry(t *testing.T) {
 	want := []string{
 		"url-query", "url-path", "unicode", "html", "xml",
 		"hex", "hex-escape", "octal", "octal-escape", "base64", "utf7",
+		"dtd-entity",
 	}
 	all := reg.All()
 	if len(all) != len(want) {

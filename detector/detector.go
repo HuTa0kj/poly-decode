@@ -136,6 +136,7 @@ func Default() *Registry {
 		&OctalEscapeDetector{},
 		&Base64Detector{},
 		&UTF7Detector{},
+		&DTDEntityDetector{},
 	} {
 		r.MustRegister(d)
 	}

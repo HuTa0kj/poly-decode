@@ -34,6 +34,10 @@ var fuzzSeeds = []string{
 	// XML entities, numeric and named, valid and ill-formed.
 	"&amp;", "&lt;", "&#65;", "&#x41;", "&#x41", "&#", "&#x", "&#0;",
 	"&#1114112;", "&#1114113;", "&#x110000", "&am", "&a;", "&&&",
+	// DTD entity declarations and references, chains, cycles, external.
+	"<!ENTITY a \"java.\"><x>&a;&a;</x>", "<!DOCTYPE d [<!ENTITY a \"&b;\"><!ENTITY b \"B\">]>&a;",
+	"<!ENTITY a \"&a;\"><x>&a;</x>", "<!ENTITY x SYSTEM \"file:///etc/passwd\"><r>&x;</r>",
+	"<!ENTITY a 'x'><y>&a;</y>", "<![CDATA[&a;]]>&a;", "<!ENTITY a \"", "&a", "&nope;",
 	// Hexadecimal byte strings: separators and 0x prefixes.
 	"68656c6c6f", "0x41", "0X4142", "41 42", "41:42:43", "41-42-43",
 	"41,42", "0x", "0x0x", "ab0x", " 41 ", "-41", "41-", "0x41 0x42",

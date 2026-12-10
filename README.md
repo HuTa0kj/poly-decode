@@ -6,8 +6,8 @@ PolyDecode is a tool for identifying and reversing encodings, designed for secur
 
 ## Features
 
-- 11 decoders covering 8 encoding families: URL, Unicode escapes, HTML entities, XML entities, HEX, octal, Base64, and UTF-7
-- 11 paired detectors that score candidates along three dimensions: syntax match, decode validity, and result evidence
+- 12 decoders covering 9 encoding families: URL, Unicode escapes, HTML entities, XML entities, XML DTD entities, HEX, octal, Base64, and UTF-7
+- 12 paired detectors that score candidates along three dimensions: syntax match, decode validity, and result evidence
 - A single-path decoding engine and a multi-path Decode Graph engine with depth, node, input, and output budgets, plus deduplication and loop protection
 - Five command-line modes, with results and diagnostics split between stdout and stderr
 
@@ -211,6 +211,7 @@ polydecode -t graph -i examples/web-payload.txt
 | Octal | octal, octal-escape | contiguous octal digit strings (grouped by C lexing rules) and \NNN escapes |
 | Base64 | base64 | standard and URL-safe alphabets, with and without padding; all four variants auto-recognized |
 | UTF-7 | utf7 | RFC 2152, including implicit termination and modified base64 rules |
+| XML DTD entities | dtd-entity | resolves &name; references against <!ENTITY name "value"> declarations in the document; external (SYSTEM/PUBLIC) declarations are reported but never fetched |
 
 Supported decoding modes:
 
@@ -231,8 +232,8 @@ flowchart LR
     CLI[cmd/polydecode] --> Runner[internal/runner]
     Runner --> Engine[engine]
     Runner --> Manual["decoder names / all / detect"]
-    Engine --> Detector[11 detectors]
-    Engine --> Decoder[11 decoders]
+    Engine --> Detector[12 detectors]
+    Engine --> Decoder[12 decoders]
     Manual --> Decoder
     Manual --> Detector
     Detector -. one-to-one pairing .-> Decoder

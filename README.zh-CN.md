@@ -6,8 +6,8 @@ PolyDecode 是一个面向安全分析的编码识别与还原工具，用于还
 
 ## 功能
 
-- 11 个解码器，覆盖 URL、Unicode 转义、HTML 实体、XML 实体、HEX、八进制、Base64、UTF-7 八类编码
-- 11 个配对检测器，按语法匹配、解码有效性、结果证据三个维度给出候选与置信度
+- 12 个解码器，覆盖 URL、Unicode 转义、HTML 实体、XML 实体、XML DTD 实体、HEX、八进制、Base64、UTF-7 九类编码
+- 12 个配对检测器，按语法匹配、解码有效性、结果证据三个维度给出候选与置信度
 - 单路径还原引擎与多路径 Decode Graph 引擎，支持深度、节点、输入与输出预算，带去重与环路防护
 - 五种命令行模式，结果与诊断分流到标准输出与标准错误
 
@@ -211,6 +211,7 @@ polydecode -t graph -i examples/web-payload.txt
 | 八进制 | octal、octal-escape | 连续八进制数字串（按 C 词法规则分组）与 \NNN 转义 |
 | Base64 | base64 | 标准与 URL 安全字母表、带填充与无填充，四种变体自动识别 |
 | UTF-7 | utf7 | RFC 2152，含隐式终止与 modified base64 规则 |
+| XML DTD 实体 | dtd-entity | 按文档内的 `<!ENTITY name "value">` 声明解析 `&name;` 引用；外部声明（SYSTEM/PUBLIC）只报告、不请求 |
 
 支持多种解码模式：
 
@@ -231,8 +232,8 @@ flowchart LR
     CLI[cmd/polydecode] --> Runner[internal/runner]
     Runner --> Engine[engine 引擎]
     Runner --> Manual["解码器名称 / all / detect"]
-    Engine --> Detector[detector 11 个检测器]
-    Engine --> Decoder[decoder 11 个解码器]
+    Engine --> Detector[detector 12 个检测器]
+    Engine --> Decoder[decoder 12 个解码器]
     Manual --> Decoder
     Manual --> Detector
     Detector -. 一一配对 .-> Decoder
