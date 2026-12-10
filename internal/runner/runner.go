@@ -65,8 +65,8 @@ func loadInput(value string) ([]byte, string, error) {
 	return b, "file", err
 }
 
-// Run decodes the input and reports the elapsed time in seconds once
-// the decode finished without errors.
+// Run decodes the input and reports the elapsed time in milliseconds
+// once the decode finished without errors.
 func (r *Runner) Run() error {
 	if r.Options.Version {
 		fmt.Printf("polydecode %s\n", Version)
@@ -81,7 +81,7 @@ func (r *Runner) Run() error {
 	if err != nil {
 		return err
 	}
-	gologger.Info().Msgf("decode took %.3fs", time.Since(start).Seconds())
+	gologger.Info().Msgf("decode took %.3fms", time.Since(start).Seconds()*1000)
 	return nil
 }
 
