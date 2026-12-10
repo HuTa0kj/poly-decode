@@ -11,6 +11,14 @@ PolyDecode 是一个面向安全分析的编码识别与还原工具，用于还
 - 单路径还原引擎与多路径 Decode Graph 引擎，支持深度、节点、输入与输出预算，带去重与环路防护
 - 五种命令行模式，结果与诊断分流到标准输出与标准错误
 
+## 安装
+
+需要 Go 1.25 或更高版本：
+
+```bash
+go install github.com/HuTa0kj/poly-decode/cmd/polydecode@latest
+```
+
 ## 快速开始
 
 命令行参数：

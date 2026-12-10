@@ -11,6 +11,14 @@ PolyDecode is a tool for identifying and reversing encodings, designed for secur
 - A single-path decoding engine and a multi-path Decode Graph engine with depth, node, input, and output budgets, plus deduplication and loop protection
 - Five command-line modes, with results and diagnostics split between stdout and stderr
 
+## Installation
+
+Requires Go 1.25 or later:
+
+```bash
+go install github.com/HuTa0kj/poly-decode/cmd/polydecode@latest
+```
+
 ## Quick Start
 
 Command-line flags:
