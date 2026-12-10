@@ -82,7 +82,7 @@ polydecode -t graph -i ./examples/payload.txt
 1. [6 layers] hex → hex → hex → hex → base64 → unicode
    Congratulations on deciphering this text.
 [INF] [2026-12-03 11:28:03] graph: 7 nodes, 6 edges, 1 distinct outputs
-[INF] [2026-12-03 11:28:03] decode took 0.0001s
+[INF] [2026-12-03 11:28:03] decode took 0.640ms
 [INF] [2026-12-03 11:28:03] Task Completed
 ```
 
