@@ -99,7 +99,7 @@ polydecode -t graph -i ./examples/payload.txt
 
 ## Worked Examples
 
-`examples/` contains payloads for six real-world scenarios, one payload per file; point `-i` at a file to run an example. The outputs below are real, trimmed to the lines that matter.
+`examples/` contains payloads for seven real-world scenarios, one payload per file; point `-i` at a file to run an example.
 
 | Scenario | File | Demonstrates |
 | --- | --- | --- |
@@ -109,109 +109,7 @@ polydecode -t graph -i ./examples/payload.txt
 | Ambiguous Decoding | ambiguous-decoding.txt | one input with two legal decodings, both kept |
 | Web Payload | web-payload.txt | a double-encoded request line restored to the original attack |
 | UTF-7 XXE | utf7-xxe.txt | a whole XML payload shifted into UTF-7, detected through its own charset declaration |
-
-### Ambiguous Decoding: one input, two legal decodings
-
-This is the case the Decode Graph exists for. `414243444546` is a plain digit string, yet it is genuinely ambiguous: read as HEX byte pairs it spells `ABCDEF`, and read as octal — grouped the way a C lexer groups escapes — it spells `!"#$%&`. Neither reading is more correct than the other.
-
-`auto` follows the highest-confidence candidate and reports a single chain:
-
-```text
-layer 1: hex (confidence 0.70)
-ABCDEF
-```
-
-`graph` keeps the alternative path and reports both terminals:
-
-```text
-1. [1 layer] hex
-   ABCDEF
-2. [1 layer] octal
-   !"#$%&
-```
-
-`--tree` draws the fork directly:
-
-```text
-414243444546  (input)
-├── hex → ABCDEF
-└── octal → !"#$%&
-```
-
-Same input, two decode paths: `auto` silently commits to one, `graph` preserves and displays both. A single-chain result would have hidden the second reading entirely.
-
-### Nested Base64
-
-Three stacked Base64 layers, peeled one layer per step:
-
-```bash
-polydecode -t auto -i examples/nested-base64.txt
-```
-
-```text
-layer 1: base64 (confidence 0.85)
-layer 2: base64 (confidence 0.85)
-layer 3: base64 (confidence 0.85)
-flag{triple_base64_ok}
-```
-
-### Double URL Encoding
-
-A WAF-bypass style probe, percent-encoded twice; two URL layers restore the original injection test:
-
-```bash
-polydecode -t auto -i examples/double-url-encoding.txt
-```
-
-```text
-layer 1: url-query (confidence 0.80)
-layer 2: url-query (confidence 0.80)
-' OR '1'='1 --
-```
-
-### Mixed Encoding
-
-Base64, HEX and Unicode escapes each take one layer of the same chain:
-
-```bash
-polydecode -t auto -i examples/mixed-encoding.txt
-```
-
-```text
-layer 1: base64 (confidence 0.60)
-layer 2: hex (confidence 0.70)
-layer 3: unicode (confidence 0.85)
-PolyDecode
-```
-
-### Web Payload
-
-A request line whose query value is double percent-encoded. Graph mode restores the original attack and lists the four query/path route combinations that converge on it:
-
-```bash
-polydecode -t graph -i examples/web-payload.txt
-```
-
-```text
-1. [2 layers, 4 paths] url-query → url-query
-   alt: url-query → url-path
-   alt: url-path → url-query
-   alt: url-path → url-path
-   GET /product?id=1' UNION SELECT username, password FROM users-- HTTP/1.1
-```
-
-### UTF-7 XXE
-
-A whole XML payload shifted into UTF-7
-
-```bash
-polydecode -t auto -i examples/utf7-xxe.txt
-```
-
-```text
-layer 1: utf7 (confidence 0.80)
-<?xml version="1.0" encoding="UTF-7"?><!DOCTYPE r [<!ENTITY e SYSTEM "file:///etc/passwd">]><r>&e;</r>
-```
+| WebLogic DTD Entities | weblogic-dtd-entity.txt | an attack string split across DTD entity declarations, resolved the way a parser does; an XOP href hidden behind zero-padded entities |
 
 ## Supported Encodings
 

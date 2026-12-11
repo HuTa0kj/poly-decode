@@ -99,7 +99,7 @@ polydecode -t graph -i ./examples/payload.txt
 
 ## 场景示例
 
-`examples/` 收录了六个真实场景的示例载荷，每个文件一个载荷，用 `-i` 指向文件即可运行。以下输出均为真实运行结果，只截取了关键行。
+`examples/` 收录了七个真实场景的示例载荷，每个文件一个载荷，用 `-i` 指向文件即可运行。
 
 | 场景 | 文件 | 演示内容 |
 | --- | --- | --- |
@@ -109,109 +109,7 @@ polydecode -t graph -i ./examples/payload.txt
 | 歧义解码 | ambiguous-decoding.txt | 同一输入的两种合法解码被同时保留 |
 | Web 载荷 | web-payload.txt | 双重编码的请求行还原出原始攻击内容 |
 | UTF-7 XXE | utf7-xxe.txt | 整段 XML 载荷移位为 UTF-7，靠文档自带的编码声明通过检测 |
-
-### 歧义解码：同一输入，两种合法解码
-
-这正是 Decode Graph 的用武之地。`414243444546` 是一串普通数字，但它确实存在歧义：按 HEX 字节对读出 `ABCDEF`，按八进制（按 C 词法规则分组）读出 `!"#$%&`，两种读法没有对错之分。
-
-`auto` 沿置信度最高的候选走，只报告一条链：
-
-```text
-layer 1: hex (confidence 0.70)
-ABCDEF
-```
-
-`graph` 保留另一条路径，输出两个终止结果：
-
-```text
-1. [1 layer] hex
-   ABCDEF
-2. [1 layer] octal
-   !"#$%&
-```
-
-`--tree` 直接画出分叉：
-
-```text
-414243444546  (input)
-├── hex → ABCDEF
-└── octal → !"#$%&
-```
-
-同一输入、两条解码路径：`auto` 默默选定了其中一条，`graph` 把两条都保留并展示。只看单链结果，第二种读法就被完全隐藏了。
-
-### 多层 Base64
-
-三层叠加的 Base64，每层剥掉一层：
-
-```bash
-polydecode -t auto -i examples/nested-base64.txt
-```
-
-```text
-layer 1: base64 (confidence 0.85)
-layer 2: base64 (confidence 0.85)
-layer 3: base64 (confidence 0.85)
-flag{triple_base64_ok}
-```
-
-### URL 双重编码
-
-WAF 绕过风格的探测串，百分号编码了两遍，两层 URL 解码还原出原始注入测试：
-
-```bash
-polydecode -t auto -i examples/double-url-encoding.txt
-```
-
-```text
-layer 1: url-query (confidence 0.80)
-layer 2: url-query (confidence 0.80)
-' OR '1'='1 --
-```
-
-### 混合编码
-
-Base64、HEX、Unicode 转义各占同一条链的一层：
-
-```bash
-polydecode -t auto -i examples/mixed-encoding.txt
-```
-
-```text
-layer 1: base64 (confidence 0.60)
-layer 2: hex (confidence 0.70)
-layer 3: unicode (confidence 0.85)
-PolyDecode
-```
-
-### Web 载荷
-
-query 参数被双重百分号编码的请求行。graph 模式还原出原始攻击，并列出收敛到同一内容的四种 query/path 路由组合：
-
-```bash
-polydecode -t graph -i examples/web-payload.txt
-```
-
-```text
-1. [2 layers, 4 paths] url-query → url-query
-   alt: url-query → url-path
-   alt: url-path → url-query
-   alt: url-path → url-path
-   GET /product?id=1' UNION SELECT username, password FROM users-- HTTP/1.1
-```
-
-### UTF-7 XXE
-
-整段 XML 载荷被移位成 UTF-7
-
-```bash
-polydecode -t auto -i examples/utf7-xxe.txt
-```
-
-```text
-layer 1: utf7 (confidence 0.80)
-<?xml version="1.0" encoding="UTF-7"?><!DOCTYPE r [<!ENTITY e SYSTEM "file:///etc/passwd">]><r>&e;</r>
-```
+| WebLogic DTD 实体 | weblogic-dtd-entity.txt | 攻击串拆进 DTD 实体声明、按解析器方式还原；XOP 的 href 藏在零填充实体后 |
 
 ## 支持的编码
 
