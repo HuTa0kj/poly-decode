@@ -99,7 +99,7 @@ polydecode -t graph -i ./examples/payload.txt
 
 ## Worked Examples
 
-`examples/` contains payloads for five real-world scenarios, one payload per file; point `-i` at a file to run an example. The outputs below are real, trimmed to the lines that matter.
+`examples/` contains payloads for six real-world scenarios, one payload per file; point `-i` at a file to run an example. The outputs below are real, trimmed to the lines that matter.
 
 | Scenario | File | Demonstrates |
 | --- | --- | --- |
@@ -108,6 +108,7 @@ polydecode -t graph -i ./examples/payload.txt
 | Mixed Encoding | mixed-encoding.txt | Base64, HEX and Unicode escapes in one chain |
 | Ambiguous Decoding | ambiguous-decoding.txt | one input with two legal decodings, both kept |
 | Web Payload | web-payload.txt | a double-encoded request line restored to the original attack |
+| UTF-7 XXE | utf7-xxe.txt | a whole XML payload shifted into UTF-7, detected through its own charset declaration |
 
 ### Ambiguous Decoding: one input, two legal decodings
 
@@ -199,6 +200,19 @@ polydecode -t graph -i examples/web-payload.txt
    GET /product?id=1' UNION SELECT username, password FROM users-- HTTP/1.1
 ```
 
+### UTF-7 XXE
+
+A whole XML payload shifted into UTF-7
+
+```bash
+polydecode -t auto -i examples/utf7-xxe.txt
+```
+
+```text
+layer 1: utf7 (confidence 0.80)
+<?xml version="1.0" encoding="UTF-7"?><!DOCTYPE r [<!ENTITY e SYSTEM "file:///etc/passwd">]><r>&e;</r>
+```
+
 ## Supported Encodings
 
 | Encoding | Decoders | Form and notes |
@@ -211,7 +225,7 @@ polydecode -t graph -i examples/web-payload.txt
 | Octal | octal, octal-escape | contiguous octal digit strings (grouped by C lexing rules) and \NNN escapes |
 | Base64 | base64 | standard and URL-safe alphabets, with and without padding; all four variants auto-recognized |
 | UTF-7 | utf7 | RFC 2152, including implicit termination and modified base64 rules |
-| XML DTD entities | dtd-entity | resolves &name; references against <!ENTITY name "value"> declarations in the document; external (SYSTEM/PUBLIC) declarations are reported but never fetched |
+| XML DTD entities | dtd-entity | resolves &name; references against <!ENTITY name "value"> declarations in the document |
 
 Supported decoding modes:
 

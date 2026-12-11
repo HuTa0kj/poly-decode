@@ -99,7 +99,7 @@ polydecode -t graph -i ./examples/payload.txt
 
 ## 场景示例
 
-`examples/` 收录了五个真实场景的示例载荷，每个文件一个载荷，用 `-i` 指向文件即可运行。以下输出均为真实运行结果，只截取了关键行。
+`examples/` 收录了六个真实场景的示例载荷，每个文件一个载荷，用 `-i` 指向文件即可运行。以下输出均为真实运行结果，只截取了关键行。
 
 | 场景 | 文件 | 演示内容 |
 | --- | --- | --- |
@@ -108,6 +108,7 @@ polydecode -t graph -i ./examples/payload.txt
 | 混合编码 | mixed-encoding.txt | Base64、HEX、Unicode 转义串在同一条还原链 |
 | 歧义解码 | ambiguous-decoding.txt | 同一输入的两种合法解码被同时保留 |
 | Web 载荷 | web-payload.txt | 双重编码的请求行还原出原始攻击内容 |
+| UTF-7 XXE | utf7-xxe.txt | 整段 XML 载荷移位为 UTF-7，靠文档自带的编码声明通过检测 |
 
 ### 歧义解码：同一输入，两种合法解码
 
@@ -199,6 +200,19 @@ polydecode -t graph -i examples/web-payload.txt
    GET /product?id=1' UNION SELECT username, password FROM users-- HTTP/1.1
 ```
 
+### UTF-7 XXE
+
+整段 XML 载荷被移位成 UTF-7
+
+```bash
+polydecode -t auto -i examples/utf7-xxe.txt
+```
+
+```text
+layer 1: utf7 (confidence 0.80)
+<?xml version="1.0" encoding="UTF-7"?><!DOCTYPE r [<!ENTITY e SYSTEM "file:///etc/passwd">]><r>&e;</r>
+```
+
 ## 支持的编码
 
 | 编码 | 解码器 | 形式与说明 |
@@ -211,7 +225,7 @@ polydecode -t graph -i examples/web-payload.txt
 | 八进制 | octal、octal-escape | 连续八进制数字串（按 C 词法规则分组）与 \NNN 转义 |
 | Base64 | base64 | 标准与 URL 安全字母表、带填充与无填充，四种变体自动识别 |
 | UTF-7 | utf7 | RFC 2152，含隐式终止与 modified base64 规则 |
-| XML DTD 实体 | dtd-entity | 按文档内的 `<!ENTITY name "value">` 声明解析 `&name;` 引用；外部声明（SYSTEM/PUBLIC）只报告、不请求 |
+| XML DTD 实体 | dtd-entity | 按文档内的 `<!ENTITY name "value">` 声明解析 `&name;` 引用 |
 
 支持多种解码模式：
 
