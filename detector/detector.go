@@ -7,6 +7,7 @@ package detector
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"unicode"
 	"unicode/utf8"
@@ -52,11 +53,12 @@ func notMatched(encoding string) Detection {
 	return Detection{Encoding: encoding}
 }
 
-// matched returns a positive detection with the confidence clamped
-// to [0, 1] and the paired decoder's output attached. Callers must
-// only pass output from a decode that succeeded and changed the
-// input.
+// matched returns a positive detection with the confidence rounded
+// to two decimals and clamped to [0, 1], and the paired decoder's
+// output attached. Callers must only pass output from a decode that
+// succeeded and changed the input.
 func matched(encoding string, confidence float64, evidence []string, output []byte) Detection {
+	confidence = math.Round(confidence*100) / 100
 	if confidence < 0 {
 		confidence = 0
 	}
