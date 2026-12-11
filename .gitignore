@@ -29,11 +29,8 @@ go.work.sum
 .idea/
 build.sh
 /polydecode
-# eval corpus generator scripts (throwaway tooling, corpus is committed)
 /scripts/
-
-# eval benchmark (harness + corpus + goldens + history) kept local-only:
-# rebuild data with scripts/gen_eval_corpus.py, goldens with "go test ./eval -update"
 /eval/
-
 .zcode/
+/AGENTS.zh-CN.md
+test.txt
