@@ -4,6 +4,7 @@ package engine_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/HuTa0kj/poly-decode/decoder"
@@ -237,6 +238,72 @@ func TestOutputBudget(t *testing.T) {
 	}
 	if len(res.Output()) != 8 {
 		t.Errorf("output size = %d, want 8", len(res.Output()))
+	}
+}
+
+// TestMaxOutputSize verifies that a single decode output larger than
+// the per-layer limit is skipped: the path stays on the original
+// input and the trace records the rejection.
+func TestMaxOutputSize(t *testing.T) {
+	cfg := engine.DefaultConfig()
+	cfg.MaxOutputSize = 10
+	// The dtd-entity layer expands to 34 bytes: the verbatim
+	// declaration plus three expanded copies of the value.
+	input := `<!ENTITY a "ABCDE">&a;&a;&a;`
+	eng := engine.New(cfg)
+	res, err := eng.Run([]byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Decoders(); len(got) != 0 {
+		t.Errorf("decoders = %v, want none: the oversized layer must be skipped", got)
+	}
+	if res.Stopped != "dead-end" {
+		t.Errorf("stopped = %q, want dead-end", res.Stopped)
+	}
+	if string(res.Output()) != input {
+		t.Errorf("output = %q, want original preserved", res.Output())
+	}
+	if !traceContains(res.Trace, "exceeds the per-layer limit") {
+		t.Error("trace does not record the oversized output")
+	}
+
+	// The graph engine applies the same limit per candidate.
+	gRes, err := engine.NewGraph(cfg).Run([]byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gRes.Graph.Edges) != 0 {
+		t.Errorf("graph edges = %d, want none: the oversized layer must be skipped", len(gRes.Graph.Edges))
+	}
+}
+
+// traceContains reports whether any trace entry's detail contains sub.
+func traceContains(trace []engine.TraceEntry, sub string) bool {
+	for _, tr := range trace {
+		if strings.Contains(tr.Detail, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestMaxOutputSizeDefaults verifies the derivation of the per-layer
+// output limit: twice the resolved input limit so no built-in decoder
+// is rejected for growing its input, floored for tiny inputs, and an
+// explicit value is kept as is.
+func TestMaxOutputSizeDefaults(t *testing.T) {
+	eng := engine.New(engine.Config{MaxInputSize: 200_000})
+	if eng.Config.MaxOutputSize != 400_000 {
+		t.Errorf("MaxOutputSize = %d, want twice MaxInputSize", eng.Config.MaxOutputSize)
+	}
+	eng = engine.New(engine.Config{MaxInputSize: 10})
+	if eng.Config.MaxOutputSize != 64<<10 {
+		t.Errorf("MaxOutputSize = %d, want the floor for tiny inputs", eng.Config.MaxOutputSize)
+	}
+	eng = engine.New(engine.Config{MaxOutputSize: 12345})
+	if eng.Config.MaxOutputSize != 12345 {
+		t.Errorf("MaxOutputSize = %d, want the explicit value kept", eng.Config.MaxOutputSize)
 	}
 }
 

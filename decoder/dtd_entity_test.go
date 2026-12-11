@@ -121,6 +121,50 @@ func TestDTDEntityBudget(t *testing.T) {
 	}
 }
 
+// TestDTDEntityDocumentBudget stresses the shared document budget
+// with one value referenced many times. A per-reference budget alone
+// would copy the value once per reference, so 1000 references
+// multiply the output 1000 times; the document budget stops the
+// growth at the shared cap and leaves the remaining references as is.
+func TestDTDEntityDocumentBudget(t *testing.T) {
+	d := &decoder.DTDEntityDecoder{}
+	// The value is half the one megabyte budget, so exactly two
+	// references expand before the pool runs dry and the counts are
+	// exact.
+	big := strings.Repeat("B", 512<<10)
+	decl := `<!ENTITY big "` + big + `">`
+	var refs strings.Builder
+	for i := 0; i < 1000; i++ {
+		refs.WriteString("&big;")
+	}
+	input := decl + refs.String()
+	r := d.Decode([]byte(input))
+	if r.Error != nil {
+		t.Fatalf("unexpected error: %v", r.Error)
+	}
+	out := string(r.Output)
+	// The declaration keeps its value verbatim, which accounts for the
+	// third copy in the count.
+	if got := strings.Count(out, big); got != 3 {
+		t.Errorf("got %d copies of the value, want 3 (declaration + 2 expanded)", got)
+	}
+	if got := strings.Count(out, "&big;"); got != 998 {
+		t.Errorf("got %d references left as is, want 998", got)
+	}
+	if got := decoder.MetaInt(r.Metadata, "entities_resolved"); got != 2 {
+		t.Errorf("entities_resolved = %d, want 2", got)
+	}
+	if !hasNote(r, "depth or output cap") {
+		t.Errorf("missing cap note, notes = %v", notesOf(r))
+	}
+	// Expansion never exceeds the document budget: the left-as-is
+	// references keep their own bytes, so the output grows by at most
+	// 1 MiB over the input.
+	if grew := len(out) - len(input); grew > 1<<20 {
+		t.Errorf("output grew %d bytes over the input, want at most %d", grew, 1<<20)
+	}
+}
+
 // lastBytes returns the final n bytes of s, for error messages about
 // oversized outputs.
 func lastBytes(s string, n int) string {

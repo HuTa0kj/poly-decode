@@ -168,3 +168,45 @@ func TestMetaIntCounters(t *testing.T) {
 		t.Errorf("non-int metadata read as %d, want 0", got)
 	}
 }
+
+// TestDecodersDoNotAmplify guards the engine's derived per-layer
+// output limit. The default MaxOutputSize is twice the input limit,
+// which only holds if no built-in decoder legitimately grows its
+// input beyond that: every decoder except dtd-entity maps input onto
+// output one byte onto one or fewer output bytes, so the growth
+// probes below stay far under the bound and even pass-through text
+// stays at exactly 1:1. dtd-entity is the one amplifier by design —
+// it restores fragmented keywords — and is bounded by its own
+// document-level expansion budget (see TestDTDEntityDocumentBudget),
+// with the engine's MaxOutputSize as the outer guard for it and for
+// any future decoder.
+func TestDecodersDoNotAmplify(t *testing.T) {
+	probes := map[string][]string{
+		"url-query":    {"%41%42%43", "a+b%20c%25", "plain text", "%zz"},
+		"url-path":     {"%41%42%43", "a%2Fb", "plain text", "%zz"},
+		"unicode":      {`\u0041\u0042\u0043`, `\uD83D\uDE00`, `plain \u text`, `\uD800`},
+		"html":         {"&#65;&#66;&#67;", "&amp;&lt;&gt;", "plain & text", "&amp"},
+		"xml":          {"&#65;&#66;", "&#x41;&#x42;", "&amp;&nbsp;", "plain & text"},
+		"hex":          {"41424344", "41 42 43", "zz"},
+		"hex-escape":   {`\x41\x42\x43`, `plain \x text`, `\xzz\xff`},
+		"octal":        {"101102103104", "101 102 103", "89"},
+		"octal-escape": {`\101\102\103`, `plain \1 text`, `\8\9\7`},
+		"base64":       {"QUJDREVG", "QUJD REVG", "AB="},
+		"utf7":         {"+AGE-", "+AGkAZQIt", "a+b-c", "+AB-"},
+	}
+	for name, inputs := range probes {
+		d, ok := decoder.Default().Get(name)
+		if !ok {
+			t.Fatalf("decoder %s missing", name)
+		}
+		for _, in := range inputs {
+			r := d.Decode([]byte(in))
+			// A failed strict decode reports the input unchanged, which
+			// satisfies the bound trivially; the assertion covers both.
+			if limit := 2 * len(in); len(r.Output) > limit {
+				t.Errorf("%s(%q): output of %d bytes exceeds %d (twice the input)",
+					d.Name(), in, len(r.Output), limit)
+			}
+		}
+	}
+}

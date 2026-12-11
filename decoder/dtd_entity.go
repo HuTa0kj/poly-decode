@@ -20,8 +20,9 @@ import "bytes"
 //     so character references inside a value stay encoded until a
 //     later XML layer expands them. A value may chain into other
 //     declarations; that expansion runs recursively with cycle
-//     detection and a depth cap, and an output cap keeps "billion
-//     laughs" style nesting from exploding.
+//     detection and a depth cap, and two output caps keep "billion
+//     laughs" style growth bounded: one per document, shared by every
+//     reference, so N references cannot multiply the output N times.
 //   - External declarations (SYSTEM/PUBLIC) are counted but never
 //     resolved, since resolving them would mean fetching a resource.
 //   - References to undeclared names pass through for the XML layer.
@@ -41,6 +42,10 @@ func (d *DTDEntityDecoder) Decode(input []byte) Result {
 	internal := map[string]string{}
 	var external int
 	output := make([]byte, 0, len(input))
+	// The expansion budget is per document, not per reference: every
+	// reference spends from the same pool, so a value referenced many
+	// times cannot grow the output proportionally.
+	budget := maxDocumentExpandBytes
 	var resolved, cycles, capped int
 	for i := 0; i < len(input); {
 		// CDATA sections are literal text: copy them verbatim.
@@ -73,7 +78,14 @@ func (d *DTDEntityDecoder) Decode(input []byte) Result {
 		if input[i] == '&' {
 			if name, end := parseEntityRefName(input[i:]); end > 0 {
 				if value, ok := internal[name]; ok {
-					e := &dtdExpander{internal: internal, visited: map[string]bool{name: true}, budget: maxExpandBytes}
+					if budget <= 0 {
+						capped++
+						output = append(output, input[i:i+end]...)
+						i += end
+						continue
+					}
+					e := &dtdExpander{internal: internal, visited: map[string]bool{name: true}, budget: &budget}
+					budget -= len(value)
 					v, c, capd := e.expand([]byte(value))
 					cycles += c
 					capped += capd
@@ -132,17 +144,21 @@ const (
 // through before the rest is left as is.
 const maxExpandDepth = 16
 
-// maxExpandBytes caps the bytes one reference may expand to, so
-// exponentially nested declarations cannot blow up the output.
-const maxExpandBytes = 1 << 20
+// maxDocumentExpandBytes caps the total bytes all references in one
+// document may expand to. The budget is shared: the per-reference
+// alternative would let N references to one value produce N copies
+// and grow the output without bound. A capped reference is left as is
+// and counted, so the technique stays visible in the output.
+const maxDocumentExpandBytes = 1 << 20
 
 // dtdExpander carries the state of one reference expansion: the
 // declaration table, the chain of names currently being expanded and
-// the remaining output budget.
+// a pointer to the document's remaining output budget, shared with
+// every other reference in the same decode pass.
 type dtdExpander struct {
 	internal map[string]string
 	visited  map[string]bool
-	budget   int
+	budget   *int
 	cycles   int
 	capped   int
 }
@@ -160,11 +176,11 @@ func (e *dtdExpander) expand(text []byte) ([]byte, int, int) {
 					switch {
 					case e.visited[name]:
 						e.cycles++
-					case len(e.visited) >= maxExpandDepth || e.budget <= 0:
+					case len(e.visited) >= maxExpandDepth || *e.budget <= 0:
 						e.capped++
 					default:
 						e.visited[name] = true
-						e.budget -= len(value)
+						*e.budget -= len(value)
 						v, _, _ := e.expand([]byte(value))
 						delete(e.visited, name)
 						out = append(out, v...)

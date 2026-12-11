@@ -32,6 +32,12 @@ type Config struct {
 	MaxNodes int
 	// MaxInputSize rejects inputs larger than this many bytes.
 	MaxInputSize int
+	// MaxOutputSize rejects any single decode output larger than this
+	// many bytes: the candidate is skipped and the path continues with
+	// the next one. Zero derives twice MaxInputSize, since no built-in
+	// decoder legitimately grows its input, floored at
+	// minMaxOutputSize so tiny payloads keep decoding.
+	MaxOutputSize int
 	// MaxTotalOutput is the budget for the cumulative size of all
 	// decode outputs; exploration stops when it is reached.
 	MaxTotalOutput int
@@ -54,7 +60,9 @@ func DefaultConfig() Config {
 	}
 }
 
-// normalize replaces non-positive limits with the defaults.
+// normalize replaces non-positive limits with the defaults. The
+// per-layer output limit is derived after MaxInputSize is resolved, so
+// raising the input budget raises the output limit with it.
 func normalize(cfg Config) Config {
 	def := DefaultConfig()
 	if cfg.MaxDepth <= 0 {
@@ -66,11 +74,22 @@ func normalize(cfg Config) Config {
 	if cfg.MaxInputSize <= 0 {
 		cfg.MaxInputSize = def.MaxInputSize
 	}
+	if cfg.MaxOutputSize <= 0 {
+		cfg.MaxOutputSize = 2 * cfg.MaxInputSize
+		if cfg.MaxOutputSize < minMaxOutputSize {
+			cfg.MaxOutputSize = minMaxOutputSize
+		}
+	}
 	if cfg.MaxTotalOutput <= 0 {
 		cfg.MaxTotalOutput = def.MaxTotalOutput
 	}
 	return cfg
 }
+
+// minMaxOutputSize floors the derived per-layer output limit, so
+// payloads far smaller than MaxInputSize are never rejected for
+// growing beyond twice their own size.
+const minMaxOutputSize = 64 << 10
 
 // Node is one layer of the decode chain. The root node holds the
 // original input; every other node holds the output of applying one
@@ -252,6 +271,13 @@ func (st *runState) expand(node *Node) {
 		// succeeded and changed the input, so the recorded output is
 		// reused instead of decoded again.
 		out := cand.Output
+		if len(out) > cfg.MaxOutputSize {
+			st.trace(node, "dead", cand.Encoding, cand.Confidence,
+				fmt.Sprintf("output of %d bytes exceeds the per-layer limit of %d", len(out), cfg.MaxOutputSize))
+			st.note(node, "%s output of %d bytes exceeds the per-layer limit of %d; candidate skipped",
+				cand.Encoding, len(out), cfg.MaxOutputSize)
+			continue
+		}
 		st.totalOutput += len(out)
 		key := inputKey(out)
 		if existing, ok := st.byInput[key]; ok {

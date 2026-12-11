@@ -337,6 +337,13 @@ func (st *graphState) expand(node *GraphNode) {
 		// succeeded and changed the input, so the recorded output is
 		// reused instead of decoded again.
 		out := cand.Output
+		if len(out) > cfg.MaxOutputSize {
+			st.trace(node, "dead", cand.Encoding, cand.Confidence,
+				fmt.Sprintf("output of %d bytes exceeds the per-layer limit of %d", len(out), cfg.MaxOutputSize))
+			st.note(node, "%s output of %d bytes exceeds the per-layer limit of %d; candidate skipped",
+				cand.Encoding, len(out), cfg.MaxOutputSize)
+			continue
+		}
 		st.totalOutput += len(out)
 		key := inputKey(out)
 		if existing, ok := st.byContent[key]; ok {

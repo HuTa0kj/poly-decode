@@ -18,9 +18,12 @@ type Options struct {
 	Limit   int
 	// Budget options for the auto and graph modes. ParseOptions
 	// pre-fills them with the engine defaults, so leaving the flags
-	// out keeps the hardcoded behavior.
+	// out keeps the hardcoded behavior. MaxOutputSize is the
+	// exception: it defaults to 0, which lets the engine derive the
+	// limit from MaxInputSize.
 	MaxInputSize   int
 	MaxNodes       int
+	MaxOutputSize  int
 	MaxTotalOutput int
 	Debug          bool
 	JSON           bool
@@ -48,6 +51,7 @@ func ParseOptions() (*Options, error) {
 		flagSet.IntVarP(&options.Limit, "limit", "l", def.MaxDepth, "max decode depth for auto mode"),
 		flagSet.IntVar(&options.MaxInputSize, "max-input-size", def.MaxInputSize, "input size budget in bytes for auto and graph modes"),
 		flagSet.IntVar(&options.MaxNodes, "max-nodes", def.MaxNodes, "max decode nodes for auto and graph modes"),
+		flagSet.IntVar(&options.MaxOutputSize, "max-output-size", 0, "per-layer decode output limit in bytes for auto and graph modes; 0 derives twice max-input-size, floored at 65536"),
 		flagSet.IntVar(&options.MaxTotalOutput, "max-total-output", def.MaxTotalOutput, "cumulative decode output budget in bytes for auto and graph modes"),
 	)
 
@@ -116,8 +120,10 @@ func (o *Options) validateOptions() error {
 		return fmt.Errorf("Limit must be greater than 0")
 	}
 	// ParseOptions pre-fills the budgets, so a non-positive value here
-	// is always an explicit flag value and rejected as one.
-	if o.MaxInputSize <= 0 || o.MaxNodes <= 0 || o.MaxTotalOutput <= 0 {
+	// is always an explicit flag value and rejected as one. The
+	// exception is max-output-size: its flag default is 0, which asks
+	// the engine to derive the limit, so only a negative value is wrong.
+	if o.MaxInputSize <= 0 || o.MaxNodes <= 0 || o.MaxTotalOutput <= 0 || o.MaxOutputSize < 0 {
 		return fmt.Errorf("Budgets must be greater than 0: max-input-size, max-nodes, max-total-output")
 	}
 	return nil
@@ -132,6 +138,7 @@ func (o *Options) engineConfig() engine.Config {
 	cfg.MaxDepth = o.Limit
 	cfg.MaxInputSize = o.MaxInputSize
 	cfg.MaxNodes = o.MaxNodes
+	cfg.MaxOutputSize = o.MaxOutputSize
 	cfg.MaxTotalOutput = o.MaxTotalOutput
 	return cfg
 }
